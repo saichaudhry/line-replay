@@ -88,9 +88,19 @@ test('impliedWinProb: no extrapolation, and a zero-valued exact rung is valid', 
   ]), 0.5);
 });
 
-test('medianMargin interpolates where the ladder crosses 50%', { todo: 'Sai' }, () => {
+test('medianMargin interpolates where the ladder crosses 50%', () => {
   close(medianMargin([{ margin: 1.5, p: 0.6 }, { margin: 3.5, p: 0.4 }]), 2.5);
   assert.equal(medianMargin([{ margin: 1.5, p: 0.3 }]), null);
+});
+
+test('medianMargin: requires a pair and handles exact endpoints and flat 50% segments', () => {
+  assert.equal(medianMargin([]), null);
+  assert.equal(medianMargin([{ margin: 1.5, p: 0.5 }]), null);
+  assert.equal(medianMargin([{ margin: 1.5, p: 0.7 }, { margin: 3.5, p: 0.6 }]), null);
+  assert.equal(medianMargin([{ margin: 1.5, p: 0.4 }, { margin: 3.5, p: 0.3 }]), null);
+  assert.equal(medianMargin([{ margin: 1.5, p: 0.6 }, { margin: 3.5, p: 0.5 }]), 3.5);
+  assert.equal(medianMargin([{ margin: 1.5, p: 0.5 }, { margin: 3.5, p: 0.5 }]), 1.5);
+  close(medianMargin([{ margin: 1.5, p: 0.8 }, { margin: 5.5, p: 0.4 }]), 4.5);
 });
 
 test('steam finds a real jump and ignores small noise', { todo: 'Sai' }, () => {

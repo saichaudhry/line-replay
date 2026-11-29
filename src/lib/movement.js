@@ -107,7 +107,17 @@ export function impliedWinProb(ladder) {
  * @returns {number|null}  e.g. 2.8 means "home team favored by about 2.8"
  */
 export function medianMargin(ladder) {
-  return TODO('medianMargin');
+  for (let i = 1; i < ladder.length; i++) {
+    const left = ladder[i - 1];
+    const right = ladder[i];
+    if ((left.p - 0.5) * (right.p - 0.5) <= 0) {
+      // A flat 50% segment has many solutions; choose its left endpoint.
+      if (left.p === right.p) return left.margin;
+      const fraction = (0.5 - left.p) / (right.p - left.p);
+      return left.margin + fraction * (right.margin - left.margin);
+    }
+  }
+  return null;
 }
 
 /**

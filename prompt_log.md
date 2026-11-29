@@ -94,3 +94,6 @@ The implementation and additional tests in this session are AI-authored.
 - `impliedWinProb`: exact 0.5 rung or linear interpolation across the nearest
   bracket. Added coverage for missing brackets, zero probability, and empty input;
   strengthened the interpolation assertion to check the exact expected estimate.
+- `medianMargin`: interpolate the first pair bracketing 50%; choose the left
+  endpoint of a flat 50% segment. Added exact-endpoint, flat-segment, asymmetric
+  interpolation, empty-input, and missing-crossing tests.

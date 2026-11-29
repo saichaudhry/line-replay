@@ -77,3 +77,7 @@ Kalshi public API  /events, /markets/candlesticks (batched 20 tickers per call)
   bracket instead of extrapolating. This is a rough estimate because integer NFL
   margins are unevenly distributed (for example, 3 and 7 are more common than 1).
   The running-minimum repair applies only to the distribution, not this estimate.
+- **Median margin:** linearly interpolate the first adjacent pair of raw rungs
+  that brackets 50%, including exact endpoints. A flat 50% segment uses its left
+  endpoint; fewer than two rungs or no crossing returns `null`. Noisy ladders can
+  cross more than once, so this is an estimate rather than a unique fitted median.
