@@ -37,6 +37,22 @@ starting to build. My answers, verbatim from the picker:
 Claude then drafted `SPEC.md` from those answers (labeled as a draft at the top), moved the HW8 code
 into `groundwork/`, and scaffolded the app.
 
+Factual record of the rest of the session (written by Claude, so it isn't a prompt):
+- **Commits:** b9597f1 (spec/groundwork move), 60084e2 (backend + 5 tests), d3646a5 (movement.js
+  contract + 6 `todo` spec tests + CI), c9a3658 (frontend), 93d0d3d (README skeleton).
+- **Things that went wrong and were caught by checking real data, not by tests:**
+  1. A batch candlestick request with all 46 spread+total tickers failed, while 27 worked. Fix: chunk
+     to 20 tickers per call.
+  2. Claude's first `hourlyTimeline` rounded "now" DOWN to the hour, which silently dropped the live
+     hour. Kalshi labels candles by the END of the hour, so the open hour's candle is stamped in the
+     future. Symptom: MIN's last price showed 73.5¢ while the live quote was 83/84. Fix: round up, plus
+     a regression test (`timeline includes the live hour`).
+- **Deployed:** https://line-replay.vercel.app (Vercel, Git-connected, so a push to main redeploys).
+  CI was green on the first push (run 46297557366).
+- **Left for Sai on purpose:** every function body in `src/lib/movement.js`, at least one extra test,
+  all README prose above the AI-labeled section, and REFLECTION.md (not created: the brief forbids
+  an AI outline).
+
 <!--
 Template for later entries. Paste your prompts VERBATIM: don't let Claude summarize them.
 
