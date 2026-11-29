@@ -88,3 +88,6 @@ The implementation and additional tests in this session are AI-authored.
 - `toMarginLadder`: skip null quotes, complement away-team probabilities, and sort
   the resulting home-margin rungs. The complement works because integer margins
   cannot equal a half-point strike.
+- `marginPmf`: running-minimum repair followed by consecutive differences and
+  tails. Codex added empty/single-rung and repeated-rise/nonmutation tests, and
+  documented the bias toward earlier rungs in the README.

@@ -22,7 +22,7 @@ test('toMarginLadder: away-team strikes flip to the negative side of the home ax
   close(ladder[1].p, 0.4);
 });
 
-test('marginPmf: clean ladder gives plain differences and sums to 1', { todo: 'Sai' }, () => {
+test('marginPmf: clean ladder gives plain differences and sums to 1', () => {
   const pmf = marginPmf([
     { margin: -3.5, p: 0.7 },
     { margin: 3.5, p: 0.4 },
@@ -35,7 +35,7 @@ test('marginPmf: clean ladder gives plain differences and sums to 1', { todo: 'S
   assert.equal(pmf[2].hi, Infinity);
 });
 
-test('marginPmf: a non-monotone (noisy) ladder still yields no negatives and sums to 1', { todo: 'Sai' }, () => {
+test('marginPmf: a non-monotone (noisy) ladder still yields no negatives and sums to 1', () => {
   const pmf = marginPmf([
     { margin: 1.5, p: 0.5 },
     { margin: 2.5, p: 0.55 }, // stale quote: higher than the rung below it
@@ -43,6 +43,30 @@ test('marginPmf: a non-monotone (noisy) ladder still yields no negatives and sum
   ]);
   assert.ok(pmf.every((b) => b.p >= 0), JSON.stringify(pmf));
   close(sum(pmf), 1);
+});
+
+test('marginPmf: empty input has no buckets; one rung divides the two tails', () => {
+  assert.deepEqual(marginPmf([]), []);
+  assert.deepEqual(marginPmf([{ margin: 3.5, p: 0.25 }]), [
+    { lo: -Infinity, hi: 3.5, p: 0.75 },
+    { lo: 3.5, hi: Infinity, p: 0.25 },
+  ]);
+});
+
+test('marginPmf: running minimum repairs repeated rises without changing the ladder', () => {
+  const ladder = Object.freeze([
+    Object.freeze({ margin: -3.5, p: 0.5 }),
+    Object.freeze({ margin: -0.5, p: 0.75 }),
+    Object.freeze({ margin: 3.5, p: 0.625 }),
+    Object.freeze({ margin: 7.5, p: 0.25 }),
+  ]);
+  assert.deepEqual(marginPmf(ladder), [
+    { lo: -Infinity, hi: -3.5, p: 0.5 },
+    { lo: -3.5, hi: -0.5, p: 0 },
+    { lo: -0.5, hi: 3.5, p: 0 },
+    { lo: 3.5, hi: 7.5, p: 0.25 },
+    { lo: 7.5, hi: Infinity, p: 0.25 },
+  ]);
 });
 
 test('impliedWinProb uses the 0.5 rung when present, interpolates otherwise', { todo: 'Sai' }, () => {

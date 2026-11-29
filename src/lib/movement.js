@@ -57,7 +57,20 @@ export function toMarginLadder(spreads, home) {
  * @returns {{lo: number, hi: number, p: number}[]}  lo = -Infinity / hi = Infinity on the tails
  */
 export function marginPmf(ladder) {
-  return TODO('marginPmf');
+  if (ladder.length === 0) return [];
+
+  const buckets = [];
+  let lo = -Infinity;
+  let previousP = 1;
+  for (const { margin, p } of ladder) {
+    // A running minimum prevents noisy quotes from creating negative mass.
+    const repairedP = Math.min(previousP, p);
+    buckets.push({ lo, hi: margin, p: previousP - repairedP });
+    lo = margin;
+    previousP = repairedP;
+  }
+  buckets.push({ lo, hi: Infinity, p: previousP });
+  return buckets;
 }
 
 /**

@@ -64,3 +64,11 @@ Kalshi public API  /events, /markets/candlesticks (batched 20 tickers per call)
 
 ### Groundwork
 `groundwork/` is the HW8 Python CLI this project grew from (`snapshot.py`, `report.py`). See its README.
+
+### Movement analysis choices (Codex)
+- **Margin distribution:** use a running minimum of cumulative probabilities from
+  left to right. A quote can never increase the repaired probability, so successive
+  differences are nonnegative and telescope to 1 including both tails. This is
+  simple to explain, preserves clean ladders exactly, and leaves the input unchanged.
+  The tradeoff is that it trusts earlier rungs: a stale low quote can suppress later
+  ones. Empty input returns no buckets (`[]`); a single rung produces two tails.
