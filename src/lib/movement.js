@@ -1,5 +1,5 @@
-// Movement analysis: Sai writes the function bodies in this file by hand.
-// Claude wrote only these doc comments and signatures (the contract), see prompt_log.md.
+// Movement analysis: function bodies implemented with Codex; see prompt_log.md.
+// Claude wrote the original doc comments and signatures (the contract).
 // Everything here is pure: no fetch, no React, no Date.now(). That keeps it easy to test
 // and to explain.
 //
@@ -30,7 +30,13 @@ const TODO = (name) => {
  * // -> [{margin:-3.5, p:0.70}, {margin:3.5, p:0.40}]
  */
 export function toMarginLadder(spreads, home) {
-  return TODO('toMarginLadder');
+  return spreads
+    .filter(({ cents }) => cents !== null)
+    .map(({ team, strike, cents }) => ({
+      margin: team === home ? strike : -strike,
+      p: team === home ? cents / 100 : 1 - cents / 100,
+    }))
+    .sort((a, b) => a.margin - b.margin);
 }
 
 /**

@@ -1,8 +1,6 @@
 // Tests for src/lib/movement.js.
-// Claude wrote these as the spec for Sai's hand-written functions. Each one is marked
-// `todo` so CI stays green while the bodies are unwritten. When a function is done,
-// delete its `{ todo: ... }` argument so its test counts as a real pass or fail.
-// Sai: add at least one test of your own (an edge case you thought of) and mark it in the prompt log.
+// Claude wrote the original spec tests. Codex enabled them as each function was
+// implemented and added edge cases; see prompt_log.md for authorship.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toMarginLadder, marginPmf, impliedWinProb, medianMargin, steam } from '../src/lib/movement.js';
@@ -10,7 +8,7 @@ import { toMarginLadder, marginPmf, impliedWinProb, medianMargin, steam } from '
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const sum = (xs) => xs.reduce((s, x) => s + x.p, 0);
 
-test('toMarginLadder: away-team strikes flip to the negative side of the home axis', { todo: 'Sai' }, () => {
+test('toMarginLadder: away-team strikes flip to the negative side of the home axis', () => {
   const ladder = toMarginLadder(
     [
       { team: 'HOU', strike: 3.5, cents: 40 },

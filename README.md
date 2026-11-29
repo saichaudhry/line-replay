@@ -19,7 +19,7 @@ The brief requires these sections. Delete each comment once you've written the s
 ## How I used AI
 <!-- your words: brief summary + citations for anything that produced a substantial portion of the code
      (e.g. "api/ and src/components/ were drafted by Claude Opus 5.5 in Claude Code; see prompt_log.md").
-     Also say which parts you wrote: src/lib/movement.js. -->
+     Record any personally written parts separately; movement.js was implemented with Codex. -->
 
 ## Secrets
 <!-- your words. Facts: the app uses only Kalshi's public, unsigned GET endpoints, so there are no API keys.
@@ -55,7 +55,8 @@ Kalshi public API  /events, /markets/candlesticks (batched 20 tickers per call)
   hourly candles onto one shared timeline (carry-forward). Kalshi labels a candle by the end of its
   hour, so the timeline runs to the end of the current hour to include live prices.
 - `src/lib/movement.js`: pure analysis (spread ladder → margin distribution, implied win %,
-  implied spread, steam). Bodies to be hand-written by Sai; Claude wrote only the signatures/docs and the `todo` spec tests.
+  implied spread, steam). Codex implemented the bodies and enabled/extended the tests;
+  Claude wrote the original signatures/docs and spec tests. See `prompt_log.md`.
 - `src/lib/analysis.js`: runs each analysis per hour inside a try/catch, so one failing function
   blanks only its own panel.
 - Errors: Kalshi timeouts/HTTP errors → 502 JSON `{error}`; bad ticker → 400; unknown game → 404.
