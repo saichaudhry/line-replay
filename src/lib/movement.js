@@ -85,7 +85,18 @@ export function marginPmf(ladder) {
  * @returns {number|null}
  */
 export function impliedWinProb(ladder) {
-  return TODO('impliedWinProb');
+  const exact = ladder.find(({ margin }) => margin === 0.5);
+  if (exact) return exact.p;
+
+  for (let i = 1; i < ladder.length; i++) {
+    const left = ladder[i - 1];
+    const right = ladder[i];
+    if (left.margin < 0.5 && right.margin > 0.5) {
+      const fraction = (0.5 - left.margin) / (right.margin - left.margin);
+      return left.p + fraction * (right.p - left.p);
+    }
+  }
+  return null;
 }
 
 /**

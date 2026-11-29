@@ -91,3 +91,6 @@ The implementation and additional tests in this session are AI-authored.
 - `marginPmf`: running-minimum repair followed by consecutive differences and
   tails. Codex added empty/single-rung and repeated-rise/nonmutation tests, and
   documented the bias toward earlier rungs in the README.
+- `impliedWinProb`: exact 0.5 rung or linear interpolation across the nearest
+  bracket. Added coverage for missing brackets, zero probability, and empty input;
+  strengthened the interpolation assertion to check the exact expected estimate.

@@ -69,11 +69,23 @@ test('marginPmf: running minimum repairs repeated rises without changing the lad
   ]);
 });
 
-test('impliedWinProb uses the 0.5 rung when present, interpolates otherwise', { todo: 'Sai' }, () => {
+test('impliedWinProb uses the 0.5 rung when present, interpolates otherwise', () => {
   close(impliedWinProb([{ margin: -0.5, p: 0.6 }, { margin: 0.5, p: 0.55 }, { margin: 1.5, p: 0.5 }]), 0.55);
   const est = impliedWinProb([{ margin: -1.5, p: 0.62 }, { margin: 1.5, p: 0.5 }]);
-  assert.ok(est > 0.5 && est < 0.62, `estimate ${est} should lie between the neighbours`);
+  close(est, 0.54);
   assert.equal(impliedWinProb([{ margin: 3.5, p: 0.4 }, { margin: 7.5, p: 0.2 }]), null);
+});
+
+test('impliedWinProb: no extrapolation, and a zero-valued exact rung is valid', () => {
+  assert.equal(impliedWinProb([]), null);
+  assert.equal(impliedWinProb([{ margin: -3.5, p: 0.9 }, { margin: -0.5, p: 0.6 }]), null);
+  assert.equal(impliedWinProb([{ margin: 0.5, p: 0 }]), 0);
+  close(impliedWinProb([
+    { margin: -7.5, p: 0.9 },
+    { margin: -0.5, p: 0.6 },
+    { margin: 1.5, p: 0.4 },
+    { margin: 7.5, p: 0.1 },
+  ]), 0.5);
 });
 
 test('medianMargin interpolates where the ladder crosses 50%', { todo: 'Sai' }, () => {

@@ -72,3 +72,8 @@ Kalshi public API  /events, /markets/candlesticks (batched 20 tickers per call)
   simple to explain, preserves clean ladders exactly, and leaves the input unchanged.
   The tradeoff is that it trusts earlier rungs: a stale low quote can suppress later
   ones. Empty input returns no buckets (`[]`); a single rung produces two tails.
+- **Implied win probability:** use the raw 0.5-margin rung when present; otherwise
+  linearly interpolate between its nearest neighbours. Return `null` without a
+  bracket instead of extrapolating. This is a rough estimate because integer NFL
+  margins are unevenly distributed (for example, 3 and 7 are more common than 1).
+  The running-minimum repair applies only to the distribution, not this estimate.
