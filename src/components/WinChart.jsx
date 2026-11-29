@@ -20,7 +20,7 @@ export default function WinChart({ game, ml, implied, moves, idx, setIdx }) {
           <ReferenceArea key={`${m.start}-${m.end}`} x1={m.start} x2={m.end} fill={m.change > 0 ? 'var(--up)' : 'var(--down)'} fillOpacity={0.15} />
         ))}
         <ReferenceLine y={50} stroke="var(--line)" />
-        {kickoffIdx > 0 && <ReferenceLine x={kickoffIdx} stroke="var(--muted)" strokeDasharray="2 4" label={{ value: 'kickoff', fill: 'var(--muted)', fontSize: 11, position: 'insideTopRight' }} />}
+        {kickoffIdx > 0 && <ReferenceLine x={kickoffIdx} stroke="var(--muted)" strokeDasharray="2 4" label={{ value: 'est. kickoff', fill: 'var(--muted)', fontSize: 11, position: 'insideTopRight' }} />}
         <ReferenceLine x={idx} stroke="var(--accent)" />
         <Line dataKey="ml" stroke="var(--accent)" dot={false} strokeWidth={2} isAnimationActive={false} connectNulls />
         <Line dataKey="implied" stroke="var(--text)" strokeDasharray="4 3" dot={false} strokeWidth={1.25} isAnimationActive={false} connectNulls />

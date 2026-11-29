@@ -1,19 +1,22 @@
 # Prompt log: Line Replay (Project 3)
 
+> Authorship key: blocks marked **[Claude]** were written by Claude (Opus 5.5) as a factual record.
+> Prompts are quoted verbatim. Everything else is written by Sai.
+
 ## Tools and models: which tool did which job
 | Tool | Model | Used for |
 | --- | --- | --- |
 | Claude Code (CLI, terminal) | Claude Opus 5.5 | Probing the Kalshi API, scaffolding, backend `api/`, React components, CI |
 | `kalshi-lookup` MCP server (my HW8 toolkit) | n/a | Live Kalshi tickers and raw field names before writing API code |
-| `submission-check` skill (my HW8 toolkit) | n/a | Checking the repo against the brief before submitting |
-| Me, by hand | n/a | `src/lib/movement.js` (the analysis), its extra tests, README prose, REFLECTION.md |
+| `submission-check` skill (my HW8 toolkit) | n/a | *(planned)* Checking the repo against the brief before submitting |
+| Me, by hand | n/a | *(planned, not yet done as of 11-29)* `src/lib/movement.js`, extra tests, README prose, REFLECTION.md |
 
 <!-- Sai: add any other tools you use (Codex as a reviewer, ChatGPT in the browser, etc.) and what each was for. -->
 
 ## Process timeline
 
 ### 2026-11-07/08: groundwork (HW8, before the project window)
-Python CLI in `groundwork/` (`snapshot.py`, `report.py`). It records Kalshi NFL prices when I run it
+**[Claude]** Python CLI in `groundwork/` (`snapshot.py`, `report.py`). It records Kalshi NFL prices when I run it
 and reports the change. Its SPEC is `groundwork/SPEC-groundwork.md`. Built with Claude Code during HW8.
 
 ### 2026-11-29: choosing the project, spec, scaffold
@@ -21,11 +24,12 @@ and reports the change. Its SPEC is `groundwork/SPEC-groundwork.md`. Built with 
 **Prompt 1** (Claude Code, verbatim): my whole message was the Project 3 brief pasted from the
 course page, with no other words.
 
-Claude found `~/p3-line-tracker` (my HW8 groundwork) and `~/directional-terminal` and checked my past
-submissions (Gridiron Board, The Sharp) for overlap. It also confirmed that Kalshi's public candlestick
+**[Claude]** Claude found `~/p3-line-tracker` (Sai's HW8 groundwork), ruled out an unrelated work repo
+as unsuitable for a public class project, and checked Sai's past submissions (Gridiron Board, The Sharp) for overlap. It also confirmed that Kalshi's public candlestick
 endpoint has hourly history going back at least a week (and 1-minute candles for the last day) without
 a key, which means a line-movement app has data on day one. It asked me four questions instead of
-starting to build. My answers, verbatim from the picker:
+starting to build. Sai's answers, verbatim from the picker (all four were the option Claude marked
+"Recommended"):
 
 > Project: "Line tracker → web app (Recommended)"
 > Which core piece will you write by hand: "Movement analysis (Recommended)"
@@ -34,15 +38,20 @@ starting to build. My answers, verbatim from the picker:
 
 <!-- Sai: one or two sentences on WHY you picked these, in your own words. -->
 
-Claude then drafted `SPEC.md` from those answers (labeled as a draft at the top), moved the HW8 code
+**[Claude]** Claude then drafted `SPEC.md` from those answers (labeled as a draft at the top), moved the HW8 code
 into `groundwork/`, and scaffolded the app.
 
-Factual record of the rest of the session (written by Claude, so it isn't a prompt):
+**[Claude]** Factual record of the rest of the session:
 - **Commits:** b9597f1 (spec/groundwork move), 60084e2 (backend + 5 tests), d3646a5 (movement.js
   contract + 6 `todo` spec tests + CI), c9a3658 (frontend), 93d0d3d (README skeleton).
 - **Things that went wrong and were caught by checking real data, not by tests:**
   1. A batch candlestick request with all 46 spread+total tickers failed, while 27 worked. Fix: chunk
      to 20 tickers per call.
+  3. Claude assumed Kalshi's `occurrence_datetime` was kickoff. A reviewer pass flagged prices jumping
+     "3 hours before kickoff". Checking ESPN showed the field is the EXPECTED END of the game
+     (BAL@HOU: ESPN 18:00Z, Kalshi 21:00Z). Claude had already told Sai that HOU's 73→41 drop was
+     pre-kickoff steam. It was actually in-game scoring. Fix: `estimatedKickoff` = that time − 3h, plus a test.
+     Kalshi and ESPN also disagree on which of NE@LAC and LV@CLE is the Sunday night game.
   2. Claude's first `hourlyTimeline` rounded "now" DOWN to the hour, which silently dropped the live
      hour. Kalshi labels candles by the END of the hour, so the open hour's candle is stamped in the
      future. Symptom: MIN's last price showed 73.5¢ while the live quote was 83/84. Fix: round up, plus

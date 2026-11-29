@@ -28,6 +28,7 @@ footer { margin-top: 40px; color: var(--muted); font-size: 12px; }
 
 .loading, .empty { color: var(--muted); }
 .empty.small { font-size: 13px; }
+.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; }
 .error { border: 1px solid var(--down); background: rgba(255, 107, 107, 0.08); padding: 12px 14px; border-radius: 8px; }
 
 /* picker */

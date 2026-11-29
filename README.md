@@ -55,7 +55,7 @@ Kalshi public API  /events, /markets/candlesticks (batched 20 tickers per call)
   hourly candles onto one shared timeline (carry-forward). Kalshi labels a candle by the end of its
   hour, so the timeline runs to the end of the current hour to include live prices.
 - `src/lib/movement.js`: pure analysis (spread ladder → margin distribution, implied win %,
-  implied spread, steam). Hand-written by Sai.
+  implied spread, steam). Bodies to be hand-written by Sai; Claude wrote only the signatures/docs and the `todo` spec tests.
 - `src/lib/analysis.js`: runs each analysis per hour inside a try/catch, so one failing function
   blanks only its own panel.
 - Errors: Kalshi timeouts/HTTP errors → 502 JSON `{error}`; bad ticker → 400; unknown game → 404.

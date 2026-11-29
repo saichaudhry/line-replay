@@ -60,9 +60,10 @@ function ErrorBox({ message }) {
   return (
     <div className="error" role="alert">
       <strong>Something went wrong.</strong> {message}{' '}
-      <a href="#/" onClick={() => window.location.reload()}>
+      <button className="link" onClick={() => window.location.reload()}>
         Try again
-      </a>
+      </button>{' '}
+      <a href="#/">All games</a>
     </div>
   );
 }
@@ -100,7 +101,9 @@ function Replay({ game }) {
   // Arrow keys step through hours.
   useEffect(() => {
     const onKey = (e) => {
-      if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+      // Focused inputs/buttons already handle arrows and Space natively; handling them here too
+      // would step two hours per press (slider) or toggle play twice (button).
+      if (['INPUT', 'BUTTON', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
       if (e.key === 'ArrowLeft') setIdx((i) => Math.max(0, i - 1));
       if (e.key === 'ArrowRight') setIdx((i) => Math.min(last, i + 1));
       if (e.key === ' ') {

@@ -70,6 +70,19 @@ export function hourlyTimeline(startTs, endTs) {
   return out;
 }
 
+/**
+ * Estimated kickoff (unix seconds) from a market's occurrence/expected-expiration time.
+ * Kalshi's `occurrence_datetime` for NFL games is the EXPECTED END of the game, not the start:
+ * checked against ESPN on 2026-11-29 (BAL@HOU ESPN 18:00Z vs Kalshi 21:00Z; SEA@SF 21:25Z vs
+ * 00:25Z; CAR@TB 01:15Z vs 04:15Z). So kickoff ~= that time minus 3 hours.
+ */
+export const GAME_LENGTH_SECONDS = 3 * HOUR;
+export function estimatedKickoff(market) {
+  const iso = market?.occurrence_datetime || market?.expected_expiration_time;
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(t) ? Math.floor(t / 1000) - GAME_LENGTH_SECONDS : null;
+}
+
 /** "KXNFLGAME-26NOV29BALHOU" -> "26NOV29BALHOU". Throws on anything else. */
 export function gameSuffix(eventTicker) {
   const m = /^KXNFL(?:GAME|SPREAD|TOTAL)-(\d{2}[A-Z]{3}\d{2}[A-Z]{4,6})$/.exec(String(eventTicker || '').toUpperCase());
@@ -116,9 +129,14 @@ function summarizeMarket(m, type) {
 /** Upcoming + live NFL games (moneyline events), soonest kickoff first. */
 export async function listGames() {
   const data = await getJson('/events', { series_ticker: SERIES.moneyline, status: 'open', with_nested_markets: true, limit: 100 });
-  const games = (data.events || []).map((e) => {
+  const games = (data.events || []).flatMap((e) => {
     const markets = e.markets || [];
-    const suffix = gameSuffix(e.event_ticker);
+    let suffix;
+    try {
+      suffix = gameSuffix(e.event_ticker);
+    } catch {
+      return []; // one oddly-named event shouldn't take down the whole list
+    }
     const teams = markets.map((m) => ({
       code: teamFromTicker(m.ticker),
       name: m.yes_sub_title,
@@ -128,13 +146,14 @@ export async function listGames() {
     // Ticker suffix is away code then home code (e.g. 26NOV29BALHOU = BAL at HOU).
     const codes = suffix.slice(7);
     teams.sort((a, b) => codes.indexOf(a.code) - codes.indexOf(b.code));
-    return {
+    const kickoff = estimatedKickoff(markets[0]);
+    return [{
       event: e.event_ticker,
       title: e.title,
-      kickoff: markets[0]?.occurrence_datetime || markets[0]?.expected_expiration_time || null,
+      kickoff: kickoff === null ? null : new Date(kickoff * 1000).toISOString(),
       away: teams[0] || null,
       home: teams[1] || null,
-    };
+    }];
   });
   games.sort((a, b) => String(a.kickoff).localeCompare(String(b.kickoff)));
   return games;
@@ -178,8 +197,7 @@ export async function loadGame(eventTicker, { days = 7, now = Math.floor(Date.no
     ...(total?.event.markets || []).map((m) => summarizeMarket(m, 'total')),
   ];
 
-  const kickoffIso = ml.event.markets?.[0]?.occurrence_datetime || null;
-  const kickoff = kickoffIso ? Math.floor(Date.parse(kickoffIso) / 1000) : null;
+  const kickoff = estimatedKickoff(ml.event.markets?.[0]);
   const opened = Math.min(...markets.map((m) => Date.parse(m.openTime) / 1000).filter(Number.isFinite));
   const startTs = Math.max(Number.isFinite(opened) ? opened : now - days * 86400, now - days * 86400);
   const timeline = hourlyTimeline(startTs, now);

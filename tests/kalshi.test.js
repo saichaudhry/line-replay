@@ -35,3 +35,10 @@ test('event tickers validate, and team codes come from market tickers', () => {
   assert.equal(teamFromTicker('KXNFLSPREAD-26NOV29BALHOU-HOU28'), 'HOU');
   assert.equal(teamFromTicker('KXNFLGAME-26NOV29KCLV-LV'), 'LV');
 });
+
+test("kickoff is estimated as Kalshi's expected game end minus 3 hours", async () => {
+  const { estimatedKickoff } = await import('../api/_lib/kalshi.js');
+  // BAL@HOU 2026-11-29: Kalshi occurrence 21:00Z, ESPN kickoff 18:00Z
+  assert.equal(estimatedKickoff({ occurrence_datetime: '2026-11-29T21:00:00Z' }), Date.parse('2026-11-29T18:00:00Z') / 1000);
+  assert.equal(estimatedKickoff({}), null);
+});
