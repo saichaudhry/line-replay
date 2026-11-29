@@ -1,0 +1,65 @@
+# Line Replay
+
+**Live:** https://line-replay.vercel.app · **CI:** ![tests](https://github.com/saichaudhry/line-replay/actions/workflows/tests.yml/badge.svg)
+
+<!--
+Sai: everything above the "AI-generated" heading must be written by you (brief: "Write this yourself").
+The brief requires these sections. Delete each comment once you've written the section.
+-->
+
+## What it does
+<!-- your words -->
+
+## How to use it
+<!-- your words -->
+
+## Features I'm most proud of
+<!-- your words: the margin distribution? the hand-written analysis? the replay? -->
+
+## How I used AI
+<!-- your words: brief summary + citations for anything that produced a substantial portion of the code
+     (e.g. "api/ and src/components/ were drafted by Claude Opus 5.5 in Claude Code; see prompt_log.md").
+     Also say which parts you wrote: src/lib/movement.js. -->
+
+## Secrets
+<!-- your words. Facts: the app uses only Kalshi's public, unsigned GET endpoints, so there are no API keys.
+     .env* is gitignored; the only local env file is Vercel's auto-generated .env.local (OIDC token), never committed. -->
+
+---
+
+## AI-generated documentation (Claude Opus 5.5, Claude Code)
+
+### Run it locally
+Requires Node 20+.
+```sh
+npm install
+npm run dev        # http://localhost:5173; the API routes run in-process via a Vite plugin
+npm test           # node:test suite (tests/)
+npm run build      # production bundle in dist/
+```
+No environment variables or accounts are needed.
+
+### Architecture
+```
+browser (React, src/)
+   │ fetch
+   ▼
+api/games.js   GET /api/games              open NFL games, soonest first      (cached 60s at the CDN)
+api/game.js    GET /api/game?event=TICKER  ML + spread + total markets with   (cached 120s)
+               aligned hourly price history
+   │ unsigned GET
+   ▼
+Kalshi public API  /events, /markets/candlesticks (batched 20 tickers per call)
+```
+- `api/_lib/kalshi.js`: fetch with timeouts, dollar-string → cents parsing, and alignment of sparse
+  hourly candles onto one shared timeline (carry-forward). Kalshi labels a candle by the end of its
+  hour, so the timeline runs to the end of the current hour to include live prices.
+- `src/lib/movement.js`: pure analysis (spread ladder → margin distribution, implied win %,
+  implied spread, steam). Hand-written by Sai.
+- `src/lib/analysis.js`: runs each analysis per hour inside a try/catch, so one failing function
+  blanks only its own panel.
+- Errors: Kalshi timeouts/HTTP errors → 502 JSON `{error}`; bad ticker → 400; unknown game → 404.
+  The UI shows the message with a retry link.
+
+### Groundwork
+`groundwork/` is the HW8 Python CLI this project grew from (`snapshot.py`, `report.py`). See its README.
