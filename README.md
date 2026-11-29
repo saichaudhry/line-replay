@@ -27,7 +27,7 @@ The brief requires these sections. Delete each comment once you've written the s
 
 ---
 
-## AI-generated documentation (Claude Opus 5.5, Claude Code)
+## AI-generated documentation (Claude Opus 5.5 / Claude Code; Codex additions labeled below)
 
 ### Run it locally
 Requires Node 20+.
@@ -81,3 +81,11 @@ Kalshi public API  /events, /markets/candlesticks (batched 20 tickers per call)
   that brackets 50%, including exact endpoints. A flat 50% segment uses its left
   endpoint; fewer than two rungs or no crossing returns `null`. Noisy ladders can
   cross more than once, so this is an estimate rather than a unique fitted median.
+- **Steam:** include all supplied hours, including in-game hours. The function
+  receives prices only, with no kickoff metadata, so these are price moves and
+  should not all be interpreted as pregame betting signals. At each quoted start,
+  choose the largest absolute change within the window (earliest endpoint on a
+  tie), accept it when it meets the threshold, and resume after its end hour.
+  This greedy choice prevents shared hours but does not optimize the set globally.
+  Null quotes are skipped without compressing time. Results are sorted by absolute
+  size, with signed `change` preserving direction; defaults are 3 hours and 4 cents.

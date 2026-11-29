@@ -9,10 +9,6 @@
 //   Spread strikes are always x.5 and NFL margins are integers, so "> k" and "≥ k+0.5" mean
 //   the same thing and there is no push.
 
-const TODO = (name) => {
-  throw new Error(`movement.js: ${name}() not implemented yet`);
-};
-
 /**
  * Turn one hour's spread markets into a cumulative ladder on the home-margin axis.
  *
@@ -132,5 +128,24 @@ export function medianMargin(ladder) {
  *          start/end are indexes into series; change = to − from (signed)
  */
 export function steam(series, { windowHours = 3, minCents = 4 } = {}) {
-  return TODO('steam');
+  const moves = [];
+  for (let start = 0; start < series.length; start++) {
+    if (series[start] === null) continue;
+
+    let best = null;
+    const last = Math.min(series.length - 1, start + windowHours);
+    for (let end = start + 1; end <= last; end++) {
+      if (series[end] === null) continue;
+      const change = series[end] - series[start];
+      // Keep the earliest endpoint when two changes have equal magnitude.
+      if (best === null || Math.abs(change) > Math.abs(best.change)) {
+        best = { start, end, from: series[start], to: series[end], change };
+      }
+    }
+    if (best !== null && Math.abs(best.change) >= minCents) {
+      moves.push(best);
+      start = best.end; // The loop advances to the hour after this move ends.
+    }
+  }
+  return moves.sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
 }

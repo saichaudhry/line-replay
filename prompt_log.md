@@ -97,3 +97,11 @@ The implementation and additional tests in this session are AI-authored.
 - `medianMargin`: interpolate the first pair bracketing 50%; choose the left
   endpoint of a flat 50% segment. Added exact-endpoint, flat-segment, asymmetric
   interpolation, empty-input, and missing-crossing tests.
+- `steam`: greedy largest absolute change per start, disjoint inclusive intervals,
+  signed changes sorted by magnitude, and all supplied hours included. Added tests
+  for drops/rises, overlap, null gaps, exact thresholds, defaults, zero prices,
+  tied endpoints, and short/empty series. Removed the unused TODO helper.
+
+**[Codex]** Validation: `npm test` passed all 23 tests with no TODOs or skips;
+`npm run build` succeeded. Each function was committed separately. Existing
+frontend work was not included in these commits. No deployment or push was made.

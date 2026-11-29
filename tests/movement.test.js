@@ -103,11 +103,39 @@ test('medianMargin: requires a pair and handles exact endpoints and flat 50% seg
   close(medianMargin([{ margin: 1.5, p: 0.8 }, { margin: 5.5, p: 0.4 }]), 4.5);
 });
 
-test('steam finds a real jump and ignores small noise', { todo: 'Sai' }, () => {
+test('steam finds a real jump and ignores small noise', () => {
   assert.deepEqual(steam([50, 51, 50, 51, 50], { windowHours: 2, minCents: 4 }), []);
   const moves = steam([null, 73, 73, 73, 83, 83], { windowHours: 1, minCents: 4 });
   assert.equal(moves.length, 1);
   assert.equal(moves[0].change, 10);
   assert.equal(moves[0].from, 73);
   assert.equal(moves[0].to, 83);
+});
+
+test('steam: biggest changes, signed direction, size ordering, and no shared hours', () => {
+  assert.deepEqual(steam([50, 54, 60, 70, 55, 50], { windowHours: 2, minCents: 4 }), [
+    { start: 3, end: 5, from: 70, to: 50, change: -20 },
+    { start: 0, end: 2, from: 50, to: 60, change: 10 },
+  ]);
+});
+
+test('steam: null gaps keep their elapsed hours and exact thresholds count', () => {
+  const series = [null, 50, null, 54];
+  assert.deepEqual(steam(series, { windowHours: 1, minCents: 4 }), []);
+  assert.deepEqual(steam(series, { windowHours: 2, minCents: 4 }), [
+    { start: 1, end: 3, from: 50, to: 54, change: 4 },
+  ]);
+  assert.deepEqual(steam([]), []);
+  assert.deepEqual(steam([null, null]), []);
+  assert.deepEqual(steam([50]), []);
+  assert.deepEqual(steam([50, 60], { windowHours: 0 }), []);
+});
+
+test('steam: defaults, zero prices, and earliest endpoint for equally large moves', () => {
+  assert.deepEqual(steam([0, null, null, 4]), [
+    { start: 0, end: 3, from: 0, to: 4, change: 4 },
+  ]);
+  assert.deepEqual(steam([50, 55, 45], { windowHours: 2 }), [
+    { start: 0, end: 1, from: 50, to: 55, change: 5 },
+  ]);
 });
