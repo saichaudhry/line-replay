@@ -1,27 +1,61 @@
-# SPEC: Kalshi NFL line tracker (Project 3 groundwork)
+# SPEC: Line Replay (Project 3)
 
-> Drafted with Claude from Sai's choices (Kalshi NFL, line movement, Python CLI). Edit before treating as final.
+> **Draft written by Claude (Opus 5.5, Claude Code) on 2026-11-29 from Sai's four answers**
+> (project = line tracker → web app, Sai hand-writes the movement analysis, Vite+React on Vercel,
+> public repo). Sai: edit or cross out anything you disagree with. Your edits go in the prompt log.
 
 ## Goal
-Record Kalshi prices for NFL games over time so I can see how lines move before kickoff.
-This is groundwork for Project 3, not the finished capstone.
+Pick an NFL game and **replay how Kalshi's market priced it**: the moneyline, the full spread
+ladder and the total ladder, hour by hour, up to now. The core idea is that Kalshi's ~27 spread
+strikes, taken together, form a **probability distribution over the final margin**. The app
+shows that distribution and how it changed over time.
+
+This grows out of `groundwork/` (the HW8 Python CLI). The CLI could only see the snapshots
+I took myself. The web app uses Kalshi's public candlestick history, so every game has
+history from day one.
 
 ## Constraints
-- Python 3.9+, standard library only (no pip installs).
-- Kalshi **public** API only. No API key, GET requests only, nothing that touches an account.
-- Prices stored in integer cents.
+- Kalshi **public** API only: unsigned GET requests, no key, nothing that touches an account.
+- Prices are integer cents in the app. Kalshi sends dollar strings (`"0.4600"`).
+- Stack: Vite + React frontend; Vercel serverless functions in `api/` as the backend.
+- No secrets in the repo. (v1 needs none. If one is added later, it goes in Vercel env vars.)
 
-## Deliverables
-1. `snapshot.py`
-2. `report.py`
-3. `README.md` with: how to run both scripts, and a "Why I'm building this" section written by me (not AI).
-4. `data/` folder with at least one real snapshot CSV committed.
+## Architecture
+```
+browser (React)  --fetch-->  /api/games            list upcoming + live NFL games
+                 --fetch-->  /api/game?event=...   ML + spread + total markets and their
+                                                   aligned hourly price history
+api/_lib/kalshi.js   Kalshi GET helpers, dollar->cent parsing, aligning candles to one timeline
+src/lib/movement.js  SAI WRITES THIS: ladder -> margin distribution, implied win %, steam
+src/components/*     chart, ladder histogram, time scrubber
+```
+
+## Features (MVP first, then stretch)
+1. **Game picker**: upcoming and live NFL games, with kickoff time and current ML.
+2. **Win-probability chart**: ML price over time (hourly; 1-minute for the last 24h as a stretch goal).
+3. **Margin distribution**: the spread ladder at the selected hour turned into a histogram of
+   final margin, with its median (= the market's implied spread).
+4. **Time scrubber**: drag or press play to replay the distribution and the charts through history.
+5. **ML vs spread consistency**: ML win % against the win % implied by the spread ladder, over
+   time. A gap means the two markets disagree.
+6. **Steam list**: the biggest one-direction moves in a window, with time and size.
+7. Stretch: totals distribution, NCAAF, a shareable URL per game and hour.
+
+## Sai's hand-written part: `src/lib/movement.js`
+Pure functions with no I/O. The signatures and tests are given; Sai writes the bodies and adds tests.
+- `toMarginLadder(markets, homeTeam)`: "X wins by over k" markets → P(home margin > m) points
+- `marginPmf(ladder)`: those cumulative points → a probability for each margin bucket. Must
+  handle non-monotone prices (the market is noisy) and sum to 1.
+- `impliedWinProb(ladder)`: P(home margin > 0) from the ladder
+- `medianMargin(pmf)`: the market's implied spread
+- `steam(series, windowHours, minCents)`: one-direction moves of at least `minCents` within a window
 
 ## Acceptance criteria
-1. `python3 snapshot.py BUF` appends one row per Kalshi market for that team's next game
-   (moneyline, spread, total) to `data/snapshots.csv`, with a UTC timestamp.
-2. Each row has: timestamp, event_ticker, market_ticker, market_type (moneyline/spread/total),
-   label, yes_bid, yes_ask, last (all in cents), volume.
-3. An unknown team code prints a clear error and exits non-zero, without writing anything.
-4. `python3 report.py BUF` prints, for each market, the first and latest snapshot price and the change in cents.
-5. Running `report.py` with no snapshot data prints a clear message instead of a traceback.
+1. The deployed URL lists real NFL games. Choosing one shows real charts within ~3s.
+2. Scrubbing to any hour updates the ML chart marker, the margin histogram and the consistency
+   panel to that hour.
+3. A game with no spread markets, a Kalshi outage, or a bad event ticker shows a clear
+   message, not a blank page or a crash.
+4. `npm test` passes in CI (GitHub Actions) on every push, with tests covering `movement.js`
+   and the price parsing.
+5. No API keys anywhere in the repo or git history.
