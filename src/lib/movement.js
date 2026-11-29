@@ -1,0 +1,96 @@
+// Movement analysis: Sai writes the function bodies in this file by hand.
+// Claude wrote only these doc comments and signatures (the contract), see prompt_log.md.
+// Everything here is pure: no fetch, no React, no Date.now(). That keeps it easy to test
+// and to explain.
+//
+// Conventions
+//   margin = home score − away score (a positive margin means the home team won)
+//   p      = a probability in [0, 1]   (Kalshi cents / 100)
+//   Spread strikes are always x.5 and NFL margins are integers, so "> k" and "≥ k+0.5" mean
+//   the same thing and there is no push.
+
+const TODO = (name) => {
+  throw new Error(`movement.js: ${name}() not implemented yet`);
+};
+
+/**
+ * Turn one hour's spread markets into a cumulative ladder on the home-margin axis.
+ *
+ * Each Kalshi spread market reads "TEAM wins by over STRIKE points".
+ *   - home team, strike k, price c  ->  P(margin >  k) = c/100
+ *   - away team, strike k, price c  ->  P(margin < −k) = c/100,  i.e.  P(margin > −k) = 1 − c/100
+ * Skip markets whose cents is null (no quote yet at that hour).
+ *
+ * @param {{team: string, strike: number, cents: number|null}[]} spreads
+ * @param {string} home  home team code, e.g. 'HOU'
+ * @returns {{margin: number, p: number}[]}  p = P(margin > margin), sorted by margin ascending
+ *
+ * @example
+ * toMarginLadder([{team:'HOU', strike:3.5, cents:40}, {team:'BAL', strike:3.5, cents:30}], 'HOU')
+ * // -> [{margin:-3.5, p:0.70}, {margin:3.5, p:0.40}]
+ */
+export function toMarginLadder(spreads, home) {
+  return TODO('toMarginLadder');
+}
+
+/**
+ * Cumulative ladder -> probability of each margin bucket.
+ *
+ * Buckets lie between consecutive ladder margins, plus the two tails:
+ *   (−∞, m0], (m0, m1], ..., (m_last, +∞)
+ * P(bucket (a, b]) = P(margin > a) − P(margin > b).
+ *
+ * Real ladders are noisy. P(margin > m) SHOULD be non-increasing in m, but stale or wide
+ * quotes break that, and a naive difference then goes negative. Decide how to repair this
+ * (and justify the choice in the README). Whatever you choose, the output must:
+ *   - contain no negative p
+ *   - sum to 1
+ *   - equal the plain differences when the input is already non-increasing
+ *
+ * @param {{margin: number, p: number}[]} ladder  sorted ascending (from toMarginLadder)
+ * @returns {{lo: number, hi: number, p: number}[]}  lo = -Infinity / hi = Infinity on the tails
+ */
+export function marginPmf(ladder) {
+  return TODO('marginPmf');
+}
+
+/**
+ * P(home team wins), implied by the spread ladder alone.
+ * Win = margin ≥ 1 = margin > 0.5. If the ladder has a 0.5 rung, use it. If not, estimate
+ * from the rungs on either side (choose a method and explain it). Return null if the
+ * ladder can't support an estimate (for example, all rungs on one side of 0.5).
+ *
+ * Compare the result with the moneyline price: the UI plots ML − this as the "consistency gap".
+ *
+ * @param {{margin: number, p: number}[]} ladder
+ * @returns {number|null}
+ */
+export function impliedWinProb(ladder) {
+  return TODO('impliedWinProb');
+}
+
+/**
+ * The market's implied spread: the margin m where P(margin > m) crosses 0.5.
+ * Interpolate between the two rungs that straddle 0.5. Return null if no pair straddles it.
+ *
+ * @param {{margin: number, p: number}[]} ladder
+ * @returns {number|null}  e.g. 2.8 means "home team favored by about 2.8"
+ */
+export function medianMargin(ladder) {
+  return TODO('medianMargin');
+}
+
+/**
+ * Find "steam": moves of at least minCents within at most windowHours.
+ * series[i] is a price in cents at hour i (null = no data yet). Return the moves sorted by
+ * size, largest first. Two reported moves must not overlap (the same hours can't be
+ * counted twice).
+ *
+ * @param {(number|null)[]} series
+ * @param {{windowHours?: number, minCents?: number}} [opts]
+ * @returns {{start: number, end: number, from: number, to: number, change: number}[]}
+ *          start/end are indexes into series; change = to − from (signed)
+ */
+export function steam(series, { windowHours = 3, minCents = 4 } = {}) {
+  return TODO('steam');
+}
