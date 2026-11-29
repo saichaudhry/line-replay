@@ -16,7 +16,7 @@
 ## Process timeline
 
 ### 2026-11-07/08: groundwork (HW8, before the project window)
-**[Claude]** Python CLI in `groundwork/` (`snapshot.py`, `report.py`). It records Kalshi NFL prices when I run it
+**[Claude]** Python CLI in `groundwork/` (`snapshot.py`, `report.py`). It records Kalshi NFL prices each time it is run
 and reports the change. Its SPEC is `groundwork/SPEC-groundwork.md`. Built with Claude Code during HW8.
 
 ### 2026-11-29: choosing the project, spec, scaffold
@@ -27,7 +27,7 @@ course page, with no other words.
 **[Claude]** Claude found `~/p3-line-tracker` (Sai's HW8 groundwork), ruled out an unrelated work repo
 as unsuitable for a public class project, and checked Sai's past submissions (Gridiron Board, The Sharp) for overlap. It also confirmed that Kalshi's public candlestick
 endpoint has hourly history going back at least a week (and 1-minute candles for the last day) without
-a key, which means a line-movement app has data on day one. It asked me four questions instead of
+a key, which means a line-movement app has data on day one. It asked Sai four questions instead of
 starting to build. Sai's answers, verbatim from the picker (all four were the option Claude marked
 "Recommended"):
 
@@ -47,15 +47,15 @@ into `groundwork/`, and scaffolded the app.
 - **Things that went wrong and were caught by checking real data, not by tests:**
   1. A batch candlestick request with all 46 spread+total tickers failed, while 27 worked. Fix: chunk
      to 20 tickers per call.
+  2. Claude's first `hourlyTimeline` rounded "now" DOWN to the hour, which silently dropped the live
+     hour. Kalshi labels candles by the END of the hour, so the open hour's candle is stamped in the
+     future. Symptom: MIN's last price showed 73.5¢ while the live quote was 83/84. Fix: round up, plus
+     a regression test (`timeline includes the live hour`).
   3. Claude assumed Kalshi's `occurrence_datetime` was kickoff. A reviewer pass flagged prices jumping
      "3 hours before kickoff". Checking ESPN showed the field is the EXPECTED END of the game
      (BAL@HOU: ESPN 18:00Z, Kalshi 21:00Z). Claude had already told Sai that HOU's 73→41 drop was
      pre-kickoff steam. It was actually in-game scoring. Fix: `estimatedKickoff` = that time − 3h, plus a test.
      Kalshi and ESPN also disagree on which of NE@LAC and LV@CLE is the Sunday night game.
-  2. Claude's first `hourlyTimeline` rounded "now" DOWN to the hour, which silently dropped the live
-     hour. Kalshi labels candles by the END of the hour, so the open hour's candle is stamped in the
-     future. Symptom: MIN's last price showed 73.5¢ while the live quote was 83/84. Fix: round up, plus
-     a regression test (`timeline includes the live hour`).
 - **Deployed:** https://line-replay.vercel.app (Vercel, Git-connected, so a push to main redeploys).
   CI was green on the first push (run 46297557366).
 - **Left for Sai on purpose:** every function body in `src/lib/movement.js`, at least one extra test,
