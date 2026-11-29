@@ -83,6 +83,14 @@ export function estimatedKickoff(market) {
   return Number.isFinite(t) ? Math.floor(t / 1000) - GAME_LENGTH_SECONDS : null;
 }
 
+/** Drop timeline hours after the latest candle of any market (keeps at least one hour). */
+export function trimToLastCandle(timeline, candlesByTicker) {
+  let lastTs = -Infinity;
+  for (const list of candlesByTicker.values()) for (const c of list) lastTs = Math.max(lastTs, c.end_period_ts);
+  const trimmed = timeline.filter((t) => t <= lastTs);
+  return trimmed.length ? trimmed : timeline.slice(0, 1);
+}
+
 /** "KXNFLGAME-26NOV29BALHOU" -> "26NOV29BALHOU". Throws on anything else. */
 export function gameSuffix(eventTicker) {
   const m = /^KXNFL(?:GAME|SPREAD|TOTAL)-(\d{2}[A-Z]{3}\d{2}[A-Z]{4,6})$/.exec(String(eventTicker || '').toUpperCase());
@@ -200,8 +208,13 @@ export async function loadGame(eventTicker, { days = 7, now = Math.floor(Date.no
   const kickoff = estimatedKickoff(ml.event.markets?.[0]);
   const opened = Math.min(...markets.map((m) => Date.parse(m.openTime) / 1000).filter(Number.isFinite));
   const startTs = Math.max(Number.isFinite(opened) ? opened : now - days * 86400, now - days * 86400);
-  const timeline = hourlyTimeline(startTs, now);
-  const candles = await candlesFor(markets.map((m) => m.ticker), startTs, timeline.at(-1) ?? now);
+  const fullTimeline = hourlyTimeline(startTs, now);
+  const candles = await candlesFor(markets.map((m) => m.ticker), startTs, fullTimeline.at(-1) ?? now);
+
+  // A finished game stops producing candles; without trimming, the replay would run on past the
+  // final whistle as a flat line still labelled "live". End it at the last candle instead.
+  const final = markets.some((m) => m.type === 'moneyline' && m.status !== 'active');
+  const timeline = final ? trimToLastCandle(fullTimeline, candles) : fullTimeline;
 
   const codes = suffix.slice(7);
   const mlTeams = markets.filter((m) => m.type === 'moneyline').map((m) => m.team);
@@ -214,6 +227,7 @@ export async function loadGame(eventTicker, { days = 7, now = Math.floor(Date.no
     away,
     home,
     kickoff,
+    final,
     timeline,
     markets: markets.map(({ openTime, ...m }) => ({ ...m, series: alignToTimeline(timeline, candles.get(m.ticker)) })),
   };

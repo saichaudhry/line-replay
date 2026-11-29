@@ -1,6 +1,6 @@
 import { fmtHour } from '../lib/format.js';
 
-export default function Scrubber({ timeline, idx, setIdx, playing, setPlaying, kickoff }) {
+export default function Scrubber({ timeline, idx, setIdx, playing, setPlaying, kickoff, final }) {
   const last = timeline.length - 1;
   const ts = timeline[idx];
   const status = kickoff && ts > kickoff ? 'after est. kickoff' : kickoff ? `${Math.round((kickoff - ts) / 3600)}h before est. kickoff` : '';
@@ -22,7 +22,7 @@ export default function Scrubber({ timeline, idx, setIdx, playing, setPlaying, k
       />
       <div className="when mono">
         <strong>{fmtHour(ts)}</strong>
-        <small>{idx === last ? 'live' : status}</small>
+        <small>{idx === last ? (final ? 'final' : 'live') : status}</small>
       </div>
     </div>
   );
