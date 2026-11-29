@@ -1,0 +1,202 @@
+// Kalshi public API helpers. GET only, no key, no account access.
+// Drafted by Claude (Opus 5.5) — see prompt_log.md.
+
+export const BASE = 'https://api.elections.kalshi.com/trade-api/v2';
+const SERIES = { moneyline: 'KXNFLGAME', spread: 'KXNFLSPREAD', total: 'KXNFLTOTAL' };
+const TICKERS_PER_CANDLE_CALL = 20; // 27 worked, 46 failed when tested on 2026-11-29
+const HOUR = 3600;
+
+export class KalshiError extends Error {
+  constructor(message, status = 502) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** "0.4600" -> 46. Returns null for missing/blank/non-numeric values. */
+export function dollarsToCents(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return Math.round(n * 100);
+}
+
+/**
+ * Price for one candle, in cents. Uses the bid/ask midpoint when the quote is two-sided
+ * and sane; otherwise the last traded close; otherwise null (caller carries forward).
+ */
+export function candleCents(candle) {
+  const bid = dollarsToCents(candle?.yes_bid?.close_dollars);
+  const ask = dollarsToCents(candle?.yes_ask?.close_dollars);
+  if (bid !== null && ask !== null && bid > 0 && ask < 100 && ask >= bid) {
+    return (bid + ask) / 2;
+  }
+  return dollarsToCents(candle?.price?.close_dollars);
+}
+
+/**
+ * Put sparse per-market candles on one shared hourly timeline.
+ * Candles only exist for hours with activity, so each value is carried forward until
+ * the next candle. Hours before a market's first candle are null.
+ * @param {number[]} timeline  end-of-hour unix timestamps, ascending
+ * @param {object[]} candles   Kalshi candles, any order
+ * @returns {(number|null)[]}  one price (cents) per timeline entry
+ */
+export function alignToTimeline(timeline, candles) {
+  const byTs = new Map();
+  for (const c of candles || []) {
+    const cents = candleCents(c);
+    if (cents !== null) byTs.set(c.end_period_ts, cents);
+  }
+  const out = [];
+  let last = null;
+  for (const ts of timeline) {
+    if (byTs.has(ts)) last = byTs.get(ts);
+    out.push(last);
+  }
+  return out;
+}
+
+/**
+ * Hourly end-of-period timestamps covering [startTs, endTs]. Both ends round UP to the hour,
+ * because Kalshi labels a candle by the END of its hour: the live, still-open hour's candle
+ * has a timestamp later than "now" and would be dropped if we rounded endTs down.
+ */
+export function hourlyTimeline(startTs, endTs) {
+  const first = Math.ceil(startTs / HOUR) * HOUR;
+  const last = Math.ceil(endTs / HOUR) * HOUR;
+  const out = [];
+  for (let t = first; t <= last; t += HOUR) out.push(t);
+  return out;
+}
+
+/** "KXNFLGAME-26NOV29BALHOU" -> "26NOV29BALHOU". Throws on anything else. */
+export function gameSuffix(eventTicker) {
+  const m = /^KXNFL(?:GAME|SPREAD|TOTAL)-(\d{2}[A-Z]{3}\d{2}[A-Z]{4,6})$/.exec(String(eventTicker || '').toUpperCase());
+  if (!m) throw new KalshiError(`Not an NFL game ticker: ${eventTicker}`, 400);
+  return m[1];
+}
+
+/** "KXNFLSPREAD-26NOV29BALHOU-HOU28" -> "HOU" (team code = suffix minus trailing digits). */
+export function teamFromTicker(marketTicker) {
+  const last = String(marketTicker).split('-').pop();
+  return last.replace(/\d+$/, '');
+}
+
+async function getJson(path, params = {}, { timeoutMs = 8000, allow404 = false } = {}) {
+  const url = new URL(BASE + path);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
+  let res;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), headers: { accept: 'application/json' } });
+  } catch (err) {
+    throw new KalshiError(`Kalshi did not respond (${err.name === 'TimeoutError' ? 'timeout' : err.message})`);
+  }
+  if (allow404 && res.status === 404) return null;
+  if (!res.ok) throw new KalshiError(`Kalshi returned HTTP ${res.status} for ${path}`, res.status === 404 ? 404 : 502);
+  return res.json();
+}
+
+function summarizeMarket(m, type) {
+  return {
+    ticker: m.ticker,
+    type,
+    team: type === 'total' ? null : teamFromTicker(m.ticker),
+    strike: m.floor_strike ?? null,
+    label: m.yes_sub_title || m.title,
+    status: m.status,
+    result: m.result || null,
+    bid: dollarsToCents(m.yes_bid_dollars),
+    ask: dollarsToCents(m.yes_ask_dollars),
+    last: dollarsToCents(m.last_price_dollars),
+    openTime: m.open_time,
+  };
+}
+
+/** Upcoming + live NFL games (moneyline events), soonest kickoff first. */
+export async function listGames() {
+  const data = await getJson('/events', { series_ticker: SERIES.moneyline, status: 'open', with_nested_markets: true, limit: 100 });
+  const games = (data.events || []).map((e) => {
+    const markets = e.markets || [];
+    const suffix = gameSuffix(e.event_ticker);
+    const teams = markets.map((m) => ({
+      code: teamFromTicker(m.ticker),
+      name: m.yes_sub_title,
+      bid: dollarsToCents(m.yes_bid_dollars),
+      ask: dollarsToCents(m.yes_ask_dollars),
+    }));
+    // Ticker suffix is away code then home code (e.g. 26NOV29BALHOU = BAL at HOU).
+    const codes = suffix.slice(7);
+    teams.sort((a, b) => codes.indexOf(a.code) - codes.indexOf(b.code));
+    return {
+      event: e.event_ticker,
+      title: e.title,
+      kickoff: markets[0]?.occurrence_datetime || markets[0]?.expected_expiration_time || null,
+      away: teams[0] || null,
+      home: teams[1] || null,
+    };
+  });
+  games.sort((a, b) => String(a.kickoff).localeCompare(String(b.kickoff)));
+  return games;
+}
+
+async function candlesFor(tickers, startTs, endTs) {
+  const chunks = [];
+  for (let i = 0; i < tickers.length; i += TICKERS_PER_CANDLE_CALL) chunks.push(tickers.slice(i, i + TICKERS_PER_CANDLE_CALL));
+  const results = await Promise.all(
+    chunks.map((chunk) =>
+      getJson('/markets/candlesticks', {
+        market_tickers: chunk.join(','),
+        start_ts: startTs,
+        end_ts: endTs,
+        period_interval: 60,
+      }, { timeoutMs: 12000 }),
+    ),
+  );
+  const byTicker = new Map();
+  for (const r of results) for (const m of r.markets || []) byTicker.set(m.market_ticker, m.candlesticks || []);
+  return byTicker;
+}
+
+/**
+ * Everything the game page needs: the three market families and their aligned hourly history.
+ * @param {string} eventTicker any of KXNFLGAME/SPREAD/TOTAL-<suffix>
+ * @param {{days?: number, now?: number}} opts
+ */
+export async function loadGame(eventTicker, { days = 7, now = Math.floor(Date.now() / 1000) } = {}) {
+  const suffix = gameSuffix(eventTicker);
+  const [ml, spread, total] = await Promise.all(
+    Object.entries(SERIES).map(([, series]) =>
+      getJson(`/events/${series}-${suffix}`, { with_nested_markets: true }, { allow404: true }),
+    ),
+  );
+  if (!ml) throw new KalshiError(`No moneyline event for ${suffix}`, 404);
+
+  const markets = [
+    ...(ml.event.markets || []).map((m) => summarizeMarket(m, 'moneyline')),
+    ...(spread?.event.markets || []).map((m) => summarizeMarket(m, 'spread')),
+    ...(total?.event.markets || []).map((m) => summarizeMarket(m, 'total')),
+  ];
+
+  const kickoffIso = ml.event.markets?.[0]?.occurrence_datetime || null;
+  const kickoff = kickoffIso ? Math.floor(Date.parse(kickoffIso) / 1000) : null;
+  const opened = Math.min(...markets.map((m) => Date.parse(m.openTime) / 1000).filter(Number.isFinite));
+  const startTs = Math.max(Number.isFinite(opened) ? opened : now - days * 86400, now - days * 86400);
+  const timeline = hourlyTimeline(startTs, now);
+  const candles = await candlesFor(markets.map((m) => m.ticker), startTs, timeline.at(-1) ?? now);
+
+  const codes = suffix.slice(7);
+  const mlTeams = markets.filter((m) => m.type === 'moneyline').map((m) => m.team);
+  const away = mlTeams.find((t) => codes.startsWith(t)) || null;
+  const home = mlTeams.find((t) => t !== away) || null;
+
+  return {
+    event: ml.event.event_ticker,
+    title: ml.event.title,
+    away,
+    home,
+    kickoff,
+    timeline,
+    markets: markets.map(({ openTime, ...m }) => ({ ...m, series: alignToTimeline(timeline, candles.get(m.ticker)) })),
+  };
+}
