@@ -8,10 +8,8 @@
 | --- | --- | --- |
 | Claude Code (CLI, terminal) | Claude Opus 5.5 | Probing the Kalshi API, scaffolding, backend `api/`, React components, CI |
 | `kalshi-lookup` MCP server (my HW8 toolkit) | n/a | Live Kalshi tickers and raw field names before writing API code |
-| `submission-check` skill (my HW8 toolkit) | n/a | *(planned)* Checking the repo against the brief before submitting |
-| Me, by hand | n/a | *(planned, not yet done as of 11-29)* personal README prose and REFLECTION.md |
-
-<!-- Sai: add any other tools you use (Codex as a reviewer, ChatGPT in the browser, etc.) and what each was for. -->
+| `submission-check` skill (my HW8 toolkit) | n/a | Checking the repo against the brief before submitting (run 11-30) |
+| Me, by hand | n/a | README prose, REFLECTION.md, and the `movement.js` rewrite (commit d32f056) |
 
 ## Process timeline
 
@@ -35,8 +33,6 @@ starting to build. Sai's answers, verbatim from the picker (all four were the op
 > Which core piece will you write by hand: "Movement analysis (Recommended)"
 > Stack: "Vite+React on Vercel (Recommended)"
 > Publishing: "Yes, create it"
-
-<!-- Sai: one or two sentences on WHY you picked these, in your own words. -->
 
 **[Claude]** Claude then drafted `SPEC.md` from those answers (labeled as a draft at the top), moved the HW8 code
 into `groundwork/`, and scaffolded the app.
@@ -62,18 +58,7 @@ into `groundwork/`, and scaffolded the app.
   all README prose above the AI-labeled section, and REFLECTION.md (not created: the brief forbids
   an AI outline).
 
-<!--
-Template for later entries. Paste your prompts VERBATIM: don't let Claude summarize them.
-
-### 2026-11-DD: <what you worked on>
-**Prompt N** (tool, model):
-> exact text
-
-What happened / what I kept / what I changed and why:
--->
-
 ## What I wrote or substantially modified myself
-<!-- Sai fills this in as you go: file, function, and what you did. -->
 - `src/lib/movement.js`: Wrote movement.js myself, README sections, and REFLECTIOn
 
 ### 2026-11-29 (evening) / 11-30: testing, loading, game page (Claude Code, Opus 5.5)
