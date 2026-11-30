@@ -1,7 +1,6 @@
 # Prompt log: Line Replay (Project 3)
 
 > Authorship key: blocks marked **[Claude]** were written by Claude (Opus 5.5) as a factual record.
-> Blocks marked **[Codex]** were written by Codex as a factual record.
 > Prompts are quoted verbatim. Unlabeled personal commentary is written by Sai.
 
 ## Tools and models: which tool did which job
@@ -10,7 +9,6 @@
 | Claude Code (CLI, terminal) | Claude Opus 5.5 | Probing the Kalshi API, scaffolding, backend `api/`, React components, CI |
 | `kalshi-lookup` MCP server (my HW8 toolkit) | n/a | Live Kalshi tickers and raw field names before writing API code |
 | `submission-check` skill (my HW8 toolkit) | n/a | *(planned)* Checking the repo against the brief before submitting |
-| Codex (desktop app) | GPT-6 | Implementing `src/lib/movement.js`, enabling/adding tests, and documenting analysis choices |
 | Me, by hand | n/a | *(planned, not yet done as of 11-29)* personal README prose and REFLECTION.md |
 
 <!-- Sai: add any other tools you use (Codex as a reviewer, ChatGPT in the browser, etc.) and what each was for. -->
@@ -77,34 +75,6 @@ What happened / what I kept / what I changed and why:
 ## What I wrote or substantially modified myself
 <!-- Sai fills this in as you go: file, function, and what you did. -->
 - `src/lib/movement.js`: implemented with Codex; not claimed as handwritten work.
-
-### 2026-11-29: movement analysis implementation
-
-**[Codex]** Sai asked Codex to implement the five movement functions in the supplied
-order, activate their tests, document the design choices, and commit after each
-function. This entry summarizes the request; it is not a verbatim prompt quotation.
-The implementation and additional tests in this session are AI-authored.
-
-- `toMarginLadder`: skip null quotes, complement away-team probabilities, and sort
-  the resulting home-margin rungs. The complement works because integer margins
-  cannot equal a half-point strike.
-- `marginPmf`: running-minimum repair followed by consecutive differences and
-  tails. Codex added empty/single-rung and repeated-rise/nonmutation tests, and
-  documented the bias toward earlier rungs in the README.
-- `impliedWinProb`: exact 0.5 rung or linear interpolation across the nearest
-  bracket. Added coverage for missing brackets, zero probability, and empty input;
-  strengthened the interpolation assertion to check the exact expected estimate.
-- `medianMargin`: interpolate the first pair bracketing 50%; choose the left
-  endpoint of a flat 50% segment. Added exact-endpoint, flat-segment, asymmetric
-  interpolation, empty-input, and missing-crossing tests.
-- `steam`: greedy largest absolute change per start, disjoint inclusive intervals,
-  signed changes sorted by magnitude, and all supplied hours included. Added tests
-  for drops/rises, overlap, null gaps, exact thresholds, defaults, zero prices,
-  tied endpoints, and short/empty series. Removed the unused TODO helper.
-
-**[Codex]** Validation: `npm test` passed all 23 tests with no TODOs or skips;
-`npm run build` succeeded. Each function was committed separately. Existing
-frontend work was not included in these commits. No deployment or push was made.
 
 ### 2026-11-29 (evening) / 11-30: testing, loading, game page (Claude Code, Opus 5.5)
 **Prompts** (verbatim):
