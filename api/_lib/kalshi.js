@@ -1,6 +1,8 @@
 // Kalshi public API helpers. GET only, no key, no account access.
 // Drafted by Claude (Opus 5.5) — see prompt_log.md.
 
+import { espnDate, espnFields, espnGame, scoreboard } from './espn.js';
+
 export const BASE = 'https://api.elections.kalshi.com/trade-api/v2';
 const SERIES = { moneyline: 'KXNFLGAME', spread: 'KXNFLSPREAD', total: 'KXNFLTOTAL' };
 const TICKERS_PER_CANDLE_CALL = 20; // 27 worked, 46 failed when tested on 2026-11-29
@@ -143,11 +145,22 @@ function summarizeMarket(m, type) {
   };
 }
 
-/** Upcoming + live NFL games (moneyline events), soonest kickoff first. */
-export async function listGames() {
-  const data = await getJson('/events', { series_ticker: SERIES.moneyline, status: 'open', with_nested_markets: true, limit: 100 });
-  const games = (data.events || []).flatMap((e) => {
+const PAST_DAYS = 21; // "Past" tab: games whose markets closed in the last 3 weeks
+
+/**
+ * NFL games for the picker. Upcoming/live (status=open) soonest first, or with `past: true`
+ * finished games (status=settled, last PAST_DAYS days) most recent first. Kickoff and scores
+ * come from ESPN when it has the game; otherwise kickoff is Kalshi's end time − 3h.
+ */
+export async function listGames({ past = false, now = Math.floor(Date.now() / 1000) } = {}) {
+  const params = { series_ticker: SERIES.moneyline, with_nested_markets: true, limit: past ? 200 : 100 };
+  if (past) Object.assign(params, { status: 'settled', min_close_ts: now - PAST_DAYS * 86400 });
+  else params.status = 'open';
+  const data = await getJson('/events', params);
+
+  const parsed = (data.events || []).flatMap((e) => {
     const markets = e.markets || [];
+    if (!markets.length) return []; // Kalshi returns some settled events with no markets attached
     let suffix;
     try {
       suffix = gameSuffix(e.event_ticker);
@@ -159,20 +172,32 @@ export async function listGames() {
       name: m.yes_sub_title,
       bid: dollarsToCents(m.yes_bid_dollars),
       ask: dollarsToCents(m.yes_ask_dollars),
+      won: m.result === 'yes' ? true : m.result === 'no' ? false : null,
     }));
     // Ticker suffix is away code then home code (e.g. 26NOV29BALHOU = BAL at HOU).
     const codes = suffix.slice(7);
     teams.sort((a, b) => codes.indexOf(a.code) - codes.indexOf(b.code));
-    const kickoff = estimatedKickoff(markets[0]);
-    return [{
+    return [{ e, suffix, teams, estimate: estimatedKickoff(markets[0]) }];
+  });
+
+  // One ESPN request per game date, in parallel; failures just mean no scores.
+  const dates = [...new Set(parsed.map((g) => espnDate(g.suffix)))];
+  const boards = new Map(await Promise.all(dates.map(async (d) => [d, await scoreboard(d)])));
+
+  const games = parsed.map(({ e, suffix, teams, estimate }) => {
+    const espn = boards.get(espnDate(suffix))?.get(suffix.slice(7)) || null;
+    const kickoff = espn?.kickoff ?? estimate;
+    return {
       event: e.event_ticker,
       title: e.title,
       kickoff: kickoff === null ? null : new Date(kickoff * 1000).toISOString(),
+      final: past,
+      ...espnFields(espn),
       away: teams[0] || null,
       home: teams[1] || null,
-    }];
+    };
   });
-  games.sort((a, b) => String(a.kickoff).localeCompare(String(b.kickoff)));
+  games.sort((a, b) => String(a.kickoff).localeCompare(String(b.kickoff)) * (past ? -1 : 1));
   return games;
 }
 
@@ -203,11 +228,10 @@ async function candlesFor(tickers, startTs, endTs, periodMinutes = 60) {
  */
 export async function loadGame(eventTicker, { days = 7, now = Math.floor(Date.now() / 1000), detail = 'week' } = {}) {
   const suffix = gameSuffix(eventTicker);
-  const [ml, spread, total] = await Promise.all(
-    Object.entries(SERIES).map(([, series]) =>
-      getJson(`/events/${series}-${suffix}`, { with_nested_markets: true }, { allow404: true }),
-    ),
-  );
+  const [ml, spread, total, espn] = await Promise.all([
+    ...Object.values(SERIES).map((series) => getJson(`/events/${series}-${suffix}`, { with_nested_markets: true }, { allow404: true })),
+    espnGame(suffix),
+  ]);
   if (!ml) throw new KalshiError(`No moneyline event for ${suffix}`, 404);
 
   const markets = [
@@ -216,7 +240,8 @@ export async function loadGame(eventTicker, { days = 7, now = Math.floor(Date.no
     ...(total?.event.markets || []).map((m) => summarizeMarket(m, 'total')),
   ];
 
-  const kickoff = estimatedKickoff(ml.event.markets?.[0]);
+  // ESPN's real kickoff when available; Kalshi's end-time estimate otherwise.
+  const kickoff = espn?.kickoff ?? estimatedKickoff(ml.event.markets?.[0]);
   let startTs;
   let fullTimeline;
   let period = 60;
@@ -249,6 +274,7 @@ export async function loadGame(eventTicker, { days = 7, now = Math.floor(Date.no
     away,
     home,
     kickoff,
+    ...espnFields(espn),
     final,
     detail,
     step: detail === 'game' ? FINE_STEP : HOUR,

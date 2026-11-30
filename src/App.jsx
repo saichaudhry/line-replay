@@ -7,7 +7,8 @@ import GamePicker from './components/GamePicker.jsx';
 const loadReplay = () => import('./components/Replay.jsx');
 const Replay = lazy(loadReplay);
 
-// Route lives in the URL hash so a game view can be shared or bookmarked: #/KXNFLGAME-26NOV29BALHOU
+// Route lives in the URL hash so any view can be shared or bookmarked:
+//   #/  upcoming games · #/past  finished games · #/KXNFLGAME-26NOV29BALHOU  one game
 const readRoute = () => decodeURIComponent(window.location.hash.replace(/^#\/?/, '')) || null;
 
 export default function App() {
@@ -26,7 +27,7 @@ export default function App() {
         </a>
         <p className="tag">How the market priced it, hour by hour. NFL lines from Kalshi.</p>
       </header>
-      <main>{event ? <GameView event={event} key={event} /> : <Home />}</main>
+      <main>{event && event !== 'past' ? <GameView event={event} key={event} /> : <Home past={event === 'past'} key={event || 'home'} />}</main>
       <footer className="mono">Data: Kalshi public API (read-only). Not betting advice.</footer>
     </div>
   );
@@ -47,11 +48,27 @@ function useLoad(loader, deps) {
   return state;
 }
 
-function Home() {
-  const games = useLoad(fetchGames, []);
-  if (games.status === 'loading') return <p className="loading mono">loading games…</p>;
-  if (games.status === 'error') return <ErrorBox message={games.error} />;
-  return <GamePicker games={games.data} onPick={(ev) => (window.location.hash = `/${ev}`)} />;
+function Home({ past }) {
+  const games = useLoad(() => fetchGames(past), [past]);
+  return (
+    <>
+      <nav className="tabs" aria-label="Which games">
+        <a href="#/" className={past ? '' : 'on'} aria-current={past ? undefined : 'page'}>
+          Upcoming
+        </a>
+        <a href="#/past" className={past ? 'on' : ''} aria-current={past ? 'page' : undefined}>
+          Past 3 weeks
+        </a>
+      </nav>
+      {games.status === 'loading' ? (
+        <p className="loading mono">loading games…</p>
+      ) : games.status === 'error' ? (
+        <ErrorBox message={games.error} />
+      ) : (
+        <GamePicker games={games.data} past={past} onPick={(ev) => (window.location.hash = `/${ev}`)} />
+      )}
+    </>
+  );
 }
 
 function ErrorBox({ message }) {

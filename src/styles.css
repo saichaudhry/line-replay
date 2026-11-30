@@ -112,3 +112,15 @@ h1 { margin: 0 0 12px; font-size: 26px; letter-spacing: -0.02em; }
   .hist-readout strong { grid-column: 1 / -1; grid-row: 1; }
   .hist-readout span:first-of-type { text-align: left; }
 }
+
+/* home tabs + past cards */
+.tabs { display: flex; gap: 4px; margin: 0 0 8px; border-bottom: 1px solid var(--line); }
+.tabs a { padding: 8px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a.on { color: var(--text); border-bottom-color: var(--accent); }
+.tabs a:hover { color: var(--text); }
+.card-foot { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.card.past .price { color: var(--muted); }
+.team-row.won { font-weight: 600; }
+.team-row.won .price { color: var(--text); }
+.team-row.lost { color: var(--muted); }
+.hist .axis.actual { fill: var(--warn); font-weight: 600; }

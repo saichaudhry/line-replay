@@ -16,7 +16,7 @@ const PAD = { l: 34, r: 10, t: 14, b: 26 };
  * @param {(x:number)=>string} fmtX                 axis / readout label for a point value
  * @param {number} tickStep                         axis tick spacing in points
  */
-export default function Histogram({ pmf, median, split = null, fmtX = (x) => String(x), tickStep = 7, medianLabel = 'median', fmtMedian = (v) => v.toFixed(1) }) {
+export default function Histogram({ pmf, median, split = null, fmtX = (x) => String(x), tickStep = 7, medianLabel = 'median', fmtMedian = (v) => v.toFixed(1), actual = null, actualLabel = '' }) {
   const [hover, setHover] = useState(null);
   // Draw at the container's real pixel width (not a scaled viewBox), so axis text stays
   // legible on a phone instead of shrinking with the whole picture.
@@ -39,8 +39,9 @@ export default function Histogram({ pmf, median, split = null, fmtX = (x) => Str
       </div>
     );
 
-  const x0 = finite[0].lo - 1;
-  const x1 = finite.at(-1).hi + 1;
+  // Widen the axis if needed so the actual result is always visible (e.g. a blowout past the ladder).
+  const x0 = Math.min(finite[0].lo - 1, actual !== null ? actual - 2 : Infinity);
+  const x1 = Math.max(finite.at(-1).hi + 1, actual !== null ? actual + 2 : -Infinity);
   const density = (b) => b.p / (b.hi - b.lo);
   const yMax = Math.max(...finite.map(density), 0.01) * 1.12;
   const sx = (x) => PAD.l + ((x - x0) / (x1 - x0)) * (W - PAD.l - PAD.r);
@@ -99,6 +100,14 @@ export default function Histogram({ pmf, median, split = null, fmtX = (x) => Str
             <line x1={sx(median)} x2={sx(median)} y1={PAD.t - 4} y2={sy(0)} stroke="var(--text)" strokeWidth="1.5" strokeDasharray="5 3" />
             <text x={sx(median) + 4} y={PAD.t + 6} className="axis strong">
               {medianLabel} {fmtMedian(median)}
+            </text>
+          </g>
+        )}
+        {actual !== null && (
+          <g>
+            <line x1={sx(actual)} x2={sx(actual)} y1={PAD.t + 10} y2={sy(0)} stroke="var(--warn)" strokeWidth="2" />
+            <text x={sx(actual) + (sx(actual) > W - 90 ? -4 : 4)} y={PAD.t + 20} textAnchor={sx(actual) > W - 90 ? 'end' : 'start'} className="axis actual">
+              {actualLabel}
             </text>
           </g>
         )}

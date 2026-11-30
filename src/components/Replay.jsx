@@ -83,11 +83,19 @@ export default function Replay({ game: week }) {
 function Title({ game }) {
   const awayName = game.title.split(' vs ')[0];
   const homeName = game.title.split(' vs ')[1] || game.home;
+  const sc = game.score;
   return (
     <div className="title-row">
       <h1>
         {awayName} <span className="at">@</span> {homeName}
-        {game.final && <span className="final-tag mono">final</span>}
+        {sc ? (
+          <span className="final-tag mono">
+            {game.away} {sc.away} – {sc.home} {game.home}
+            {sc.completed ? ' · final' : ' · live'}
+          </span>
+        ) : (
+          game.final && <span className="final-tag mono">final</span>
+        )}
       </h1>
       <a href="#/" className="back mono">
         ← all games
@@ -159,12 +167,16 @@ function ReplayBody({ game, zoom, setZoom, zoomControl }) {
   const spreadNow = hour?.median?.ok ? hour.median.value : null;
   const totalNow = totals?.median?.ok ? totals.median.value : null;
   const signed = (x) => (x > 0 ? `+${x}` : `${x}`);
+  // What actually happened (finished games with an ESPN score), drawn on the histograms.
+  const done = game.score?.completed && game.score.home !== null && game.score.away !== null;
+  const actualMargin = done ? game.score.home - game.score.away : null;
+  const actualTotal = done ? game.score.home + game.score.away : null;
 
   return (
     <div className="replay">
       <Title game={game} />
 
-      <Scrubber timeline={game.timeline} idx={idx} setIdx={setIdx} playing={playing} setPlaying={setPlaying} kickoff={game.kickoff} final={game.final} from={from} to={to} />
+      <Scrubber timeline={game.timeline} idx={idx} setIdx={setIdx} playing={playing} setPlaying={setPlaying} kickoff={game.kickoff} kickoffExact={game.kickoffSource === 'espn'} final={game.final} from={from} to={to} />
 
       <div className="stats">
         <Stat label={`${game.home} moneyline`} value={fmtPct(mlNow, 1)} />
@@ -206,14 +218,14 @@ function ReplayBody({ game, zoom, setZoom, zoomControl }) {
             !hasSpreads ? (
               <p className="empty small">Kalshi has no spread markets for this game.</p>
             ) : hour.pmf.ok ? (
-              <Histogram pmf={hour.pmf.value} median={spreadNow} split={0} fmtX={signed} tickStep={7} medianLabel={`${game.home}`} fmtMedian={(v) => fmtSigned(-v)} />
+              <Histogram pmf={hour.pmf.value} median={spreadNow} split={0} fmtX={signed} tickStep={7} medianLabel={`${game.home}`} fmtMedian={(v) => fmtSigned(-v)} actual={actualMargin} actualLabel={actualMargin === null ? '' : `final ${signed(actualMargin)}`} />
             ) : (
               <Pending error={hour.pmf.error} />
             )
           ) : !hasTotals ? (
             <p className="empty small">Kalshi has no total markets for this game.</p>
           ) : totals.pmf.ok ? (
-            <Histogram pmf={totals.pmf.value} median={totalNow} tickStep={7} medianLabel="total" />
+            <Histogram pmf={totals.pmf.value} median={totalNow} tickStep={7} medianLabel="total" actual={actualTotal} actualLabel={actualTotal === null ? '' : `final ${actualTotal}`} />
           ) : (
             <Pending error={totals.pmf.error} />
           )}
