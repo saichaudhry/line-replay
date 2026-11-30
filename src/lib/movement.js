@@ -1,4 +1,3 @@
-// Movement analysis: function bodies implemented with Codex; see prompt_log.md.
 // Claude wrote the original doc comments and signatures (the contract).
 // Everything here is pure: no fetch, no React, no Date.now(). That keeps it easy to test
 // and to explain.
@@ -25,6 +24,8 @@
  * toMarginLadder([{team:'HOU', strike:3.5, cents:40}, {team:'BAL', strike:3.5, cents:30}], 'HOU')
  * // -> [{margin:-3.5, p:0.70}, {margin:3.5, p:0.40}]
  */
+
+
 export function toMarginLadder(spreads, home) {
   return spreads
     .filter(({ cents }) => cents !== null)
@@ -52,6 +53,7 @@ export function toMarginLadder(spreads, home) {
  * @param {{margin: number, p: number}[]} ladder  sorted ascending (from toMarginLadder)
  * @returns {{lo: number, hi: number, p: number}[]}  lo = -Infinity / hi = Infinity on the tails
  */
+
 export function marginPmf(ladder) {
   if (ladder.length === 0) return [];
 
@@ -59,7 +61,7 @@ export function marginPmf(ladder) {
   let lo = -Infinity;
   let previousP = 1;
   for (const { margin, p } of ladder) {
-    // A running minimum prevents noisy quotes from creating negative mass.
+
     const repairedP = Math.min(previousP, p);
     buckets.push({ lo, hi: margin, p: previousP - repairedP });
     lo = margin;
@@ -80,6 +82,8 @@ export function marginPmf(ladder) {
  * @param {{margin: number, p: number}[]} ladder
  * @returns {number|null}
  */
+
+
 export function impliedWinProb(ladder) {
   const exact = ladder.find(({ margin }) => margin === 0.5);
   if (exact) return exact.p;
