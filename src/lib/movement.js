@@ -1,155 +1,207 @@
-// Claude wrote the original doc comments and signatures (the contract).
-// Everything here is pure: no fetch, no React, no Date.now(). That keeps it easy to test
-// and to explain.
+// Movement analysis uses only the data passed into these functions.
 //
-// Conventions
-//   margin = home score − away score (a positive margin means the home team won)
-//   p      = a probability in [0, 1]   (Kalshi cents / 100)
-//   Spread strikes are always x.5 and NFL margins are integers, so "> k" and "≥ k+0.5" mean
-//   the same thing and there is no push.
+// Conventions:
+// - Margin = home score minus away score.
+// - Probabilities range from 0 to 1.
+// - Ladder entries represent P(margin > entry.margin).
+// - Ladder inputs are sorted by margin, lowest first.
 
 /**
- * Turn one hour's spread markets into a cumulative ladder on the home-margin axis.
- *
- * Each Kalshi spread market reads "TEAM wins by over STRIKE points".
- *   - home team, strike k, price c  ->  P(margin >  k) = c/100
- *   - away team, strike k, price c  ->  P(margin < −k) = c/100,  i.e.  P(margin > −k) = 1 − c/100
- * Skip markets whose cents is null (no quote yet at that hour).
- *
- * @param {{team: string, strike: number, cents: number|null}[]} spreads
- * @param {string} home  home team code, e.g. 'HOU'
- * @returns {{margin: number, p: number}[]}  p = P(margin > margin), sorted by margin ascending
- *
- * @example
- * toMarginLadder([{team:'HOU', strike:3.5, cents:40}, {team:'BAL', strike:3.5, cents:30}], 'HOU')
- * // -> [{margin:-3.5, p:0.70}, {margin:3.5, p:0.40}]
+ * Estimate a value between two known points.
+ * When both x coordinates are equal, use the first value.
  */
+function interpolate(target, x1, y1, x2, y2) {
+  if (x1 === x2) return y1;
 
+  const weight = (target - x1) / (x2 - x1);
+  return y1 * (1 - weight) + y2 * weight;
+}
 
+/**
+ * Convert spread quotes into probabilities on the home-margin scale.
+ * Quotes without a price are excluded.
+ */
 export function toMarginLadder(spreads, home) {
-  return spreads
-    .filter(({ cents }) => cents !== null)
-    .map(({ team, strike, cents }) => ({
-      margin: team === home ? strike : -strike,
-      p: team === home ? cents / 100 : 1 - cents / 100,
-    }))
-    .sort((a, b) => a.margin - b.margin);
+  const ladder = [];
+
+  for (const quote of spreads) {
+    if (quote.cents === null) continue;
+
+    const probability = quote.cents / 100;
+    const isHome = quote.team === home;
+
+    ladder.push({
+      margin: isHome ? quote.strike : -quote.strike,
+      p: isHome ? probability : 1 - probability,
+    });
+  }
+
+  ladder.sort((first, second) => first.margin - second.margin);
+  return ladder;
 }
 
 /**
- * Cumulative ladder -> probability of each margin bucket.
+ * Convert cumulative probabilities into margin buckets.
  *
- * Buckets lie between consecutive ladder margins, plus the two tails:
- *   (−∞, m0], (m0, m1], ..., (m_last, +∞)
- * P(bucket (a, b]) = P(margin > a) − P(margin > b).
- *
- * Real ladders are noisy. P(margin > m) SHOULD be non-increasing in m, but stale or wide
- * quotes break that, and a naive difference then goes negative. Decide how to repair this
- * (and justify the choice in the README). Whatever you choose, the output must:
- *   - contain no negative p
- *   - sum to 1
- *   - equal the plain differences when the input is already non-increasing
- *
- * @param {{margin: number, p: number}[]} ladder  sorted ascending (from toMarginLadder)
- * @returns {{lo: number, hi: number, p: number}[]}  lo = -Infinity / hi = Infinity on the tails
+ * Repair inconsistent quotes by capping each probability at the
+ * previous repaired probability. Differences then stay nonnegative.
+ * Include both tails so the bucket probabilities sum to 1.
  */
-
 export function marginPmf(ladder) {
-  if (ladder.length === 0) return [];
+  if (!ladder.length) return [];
 
-  const buckets = [];
-  let lo = -Infinity;
-  let previousP = 1;
-  for (const { margin, p } of ladder) {
+  const boundaries = [-Infinity];
+  const probabilities = [1];
 
-    const repairedP = Math.min(previousP, p);
-    buckets.push({ lo, hi: margin, p: previousP - repairedP });
-    lo = margin;
-    previousP = repairedP;
+  for (const entry of ladder) {
+    const ceiling = probabilities[probabilities.length - 1];
+
+    boundaries.push(entry.margin);
+    probabilities.push(Math.min(entry.p, ceiling));
   }
-  buckets.push({ lo, hi: Infinity, p: previousP });
-  return buckets;
+
+  boundaries.push(Infinity);
+  probabilities.push(0);
+
+  return boundaries.slice(1).map((upperBound, index) => ({
+    lo: boundaries[index],
+    hi: upperBound,
+    p: probabilities[index] - probabilities[index + 1],
+  }));
 }
 
 /**
- * P(home team wins), implied by the spread ladder alone.
- * Win = margin ≥ 1 = margin > 0.5. If the ladder has a 0.5 rung, use it. If not, estimate
- * from the rungs on either side (choose a method and explain it). Return null if the
- * ladder can't support an estimate (for example, all rungs on one side of 0.5).
+ * Estimate the home team's chance of winning.
  *
- * Compare the result with the moneyline price: the UI plots ML − this as the "consistency gap".
- *
- * @param {{margin: number, p: number}[]} ladder
- * @returns {number|null}
+ * An integer home margin above 0.5 means a home win.
+ * Use that exact quote when available; otherwise interpolate
+ * between the surrounding quotes. Do not extrapolate.
  */
-
-
 export function impliedWinProb(ladder) {
-  const exact = ladder.find(({ margin }) => margin === 0.5);
-  if (exact) return exact.p;
+  const winningMargin = 0.5;
+  const exactQuote = ladder.find(
+    (entry) => entry.margin === winningMargin
+  );
 
-  for (let i = 1; i < ladder.length; i++) {
-    const left = ladder[i - 1];
-    const right = ladder[i];
-    if (left.margin < 0.5 && right.margin > 0.5) {
-      const fraction = (0.5 - left.margin) / (right.margin - left.margin);
-      return left.p + fraction * (right.p - left.p);
-    }
-  }
-  return null;
+  if (exactQuote) return exactQuote.p;
+
+  const upperIndex = ladder.findIndex(
+    (entry) => entry.margin > winningMargin
+  );
+
+  if (upperIndex <= 0) return null;
+
+  const lower = ladder[upperIndex - 1];
+  const upper = ladder[upperIndex];
+
+  return interpolate(
+    winningMargin,
+    lower.margin,
+    lower.p,
+    upper.margin,
+    upper.p
+  );
 }
 
 /**
- * The market's implied spread: the margin m where P(margin > m) crosses 0.5.
- * Interpolate between the two rungs that straddle 0.5. Return null if no pair straddles it.
+ * Find the margin where the cumulative probability reaches 50%.
  *
- * @param {{margin: number, p: number}[]} ladder
- * @returns {number|null}  e.g. 2.8 means "home team favored by about 2.8"
+ * Use the first pair spanning 50%. A flat segment at 50%
+ * returns its left endpoint. Return null without a spanning pair.
  */
 export function medianMargin(ladder) {
-  for (let i = 1; i < ladder.length; i++) {
-    const left = ladder[i - 1];
-    const right = ladder[i];
-    if ((left.p - 0.5) * (right.p - 0.5) <= 0) {
-      // A flat 50% segment has many solutions; choose its left endpoint.
-      if (left.p === right.p) return left.margin;
-      const fraction = (0.5 - left.p) / (right.p - left.p);
-      return left.margin + fraction * (right.margin - left.margin);
-    }
+  const midpoint = 0.5;
+
+  for (let index = 0; index + 1 < ladder.length; index += 1) {
+    const first = ladder[index];
+    const second = ladder[index + 1];
+
+    const minimum = Math.min(first.p, second.p);
+    const maximum = Math.max(first.p, second.p);
+
+    if (midpoint < minimum || midpoint > maximum) continue;
+
+    return interpolate(
+      midpoint,
+      first.p,
+      first.margin,
+      second.p,
+      second.margin
+    );
   }
+
   return null;
 }
 
 /**
- * Find "steam": moves of at least minCents within at most windowHours.
- * series[i] is a price in cents at hour i (null = no data yet). Return the moves sorted by
- * size, largest first. Two reported moves must not overlap (the same hours can't be
- * counted twice).
+ * Detect significant price changes within a rolling time window.
  *
- * @param {(number|null)[]} series
- * @param {{windowHours?: number, minCents?: number}} [opts]
- * @returns {{start: number, end: number, from: number, to: number, change: number}[]}
- *          start/end are indexes into series; change = to − from (signed)
+ * Scan chronologically. For each starting hour, choose the largest
+ * absolute change within the window. Equal changes keep the earliest
+ * endpoint. After accepting a move, resume after its ending hour.
+ *
+ * Null prices cannot be endpoints. Missing prices inside a window
+ * do not prevent a move from being detected.
  */
-export function steam(series, { windowHours = 3, minCents = 4 } = {}) {
-  const moves = [];
-  for (let start = 0; start < series.length; start++) {
-    if (series[start] === null) continue;
+export function steam(
+  series,
+  { windowHours = 3, minCents = 4 } = {}
+) {
+  const detected = [];
+  let cursor = 0;
 
-    let best = null;
-    const last = Math.min(series.length - 1, start + windowHours);
-    for (let end = start + 1; end <= last; end++) {
-      if (series[end] === null) continue;
-      const change = series[end] - series[start];
-      // Keep the earliest endpoint when two changes have equal magnitude.
-      if (best === null || Math.abs(change) > Math.abs(best.change)) {
-        best = { start, end, from: series[start], to: series[end], change };
+  while (cursor < series.length) {
+    const initialPrice = series[cursor];
+
+    if (initialPrice === null) {
+      cursor += 1;
+      continue;
+    }
+
+    const windowEnd = Math.min(
+      cursor + windowHours,
+      series.length - 1
+    );
+
+    let strongestEnd = -1;
+    let strongestChange = 0;
+
+    for (let hour = cursor + 1; hour <= windowEnd; hour += 1) {
+      const price = series[hour];
+      if (price === null) continue;
+
+      const difference = price - initialPrice;
+      const isStronger =
+        Math.abs(difference) > Math.abs(strongestChange);
+
+      if (strongestEnd === -1 || isStronger) {
+        strongestEnd = hour;
+        strongestChange = difference;
       }
     }
-    if (best !== null && Math.abs(best.change) >= minCents) {
-      moves.push(best);
-      start = best.end; // The loop advances to the hour after this move ends.
+
+    const qualifies =
+      strongestEnd !== -1 &&
+      Math.abs(strongestChange) >= minCents;
+
+    if (!qualifies) {
+      cursor += 1;
+      continue;
     }
+
+    detected.push({
+      start: cursor,
+      end: strongestEnd,
+      from: initialPrice,
+      to: series[strongestEnd],
+      change: strongestChange,
+    });
+
+    cursor = strongestEnd + 1;
   }
-  return moves.sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
+
+  return detected.sort(
+    (first, second) =>
+      Math.abs(second.change) - Math.abs(first.change)
+  );
 }
