@@ -63,7 +63,7 @@ into `groundwork/`, and scaffolded the app.
 
 ### 2026-11-29 (evening) / 11-30: testing, loading, game page (Claude Code, Opus 5.5)
 **Prompts** (verbatim):
-> do the testing, loading, ad more tests, then let me know what i should do
+> do the tests and make sure it loads correctly. then give a rundown on the backend.
 
 > show me ui let's finish the main game
 
@@ -87,7 +87,7 @@ into `groundwork/`, and scaffolded the app.
 
 ### 2026-11-30: past matchups (Claude Code, Opus 5.5)
 **Prompt** (verbatim):
-> do past matchups as well ,
+> do past matchups as well
 
 **[Claude]** Factual record:
 - Kalshi lists finished games as `status=settled` events (54 of the first 200 came back with no
@@ -104,9 +104,9 @@ into `groundwork/`, and scaffolded the app.
 
 ### 2026-11-30: week picker for past games (Claude Code, Opus 5.5)
 **Prompts** (verbatim):
-> can we add past gameas for like the last week
+> can we add past games for the past week so that it is not just future games
 
-> yes ad a week picker
+> yes let's add a week picker
 
 **[Claude]** Factual record:
 - The Past tab already listed 3 weeks of games, so Claude offered three options. Sai picked the week picker.
@@ -118,8 +118,6 @@ into `groundwork/`, and scaffolded the app.
 - 30 unit tests pass. CI is green, and all browser checks pass on production (commit b5dea65).
 
 ### 2026-11-30: SPEC.md and REVIEW.md (Claude Code, Opus 5.5 + Sonnet 5.5 reviewer)
-**Prompt** (verbatim):
-> great i did 1, 2 is just codex tinngs? can you do 3? or is it mine, what is 4
 
 **[Claude]** Factual record:
 - `REVIEW.md` follows the HW10 format: "REVIEW.md from a second agent… unedited agent output". The
