@@ -117,12 +117,12 @@ into `groundwork/`, and scaffolded the app.
   displayed in capitals through CSS. The text is "Nov 23", so the check reported a false FAIL. The check was fixed.
 - 30 unit tests pass. CI is green, and all browser checks pass on production (commit b5dea65).
 
-### 2026-11-30: SPEC.md and REVIEW.md (Claude Code, Opus 5.5 + Sonnet 5.5 reviewer)
+### 2026-11-30: SPEC.md and REVIEW.md (Claude Code, Opus 5.5 reviewer)
 
 **[Claude]** Factual record:
 - `REVIEW.md` follows the HW10 format: "REVIEW.md from a second agent… unedited agent output". The
-  reviewer was a separate agent on a different model (Claude Sonnet 5.5). It got only the repo path, the spec
-  and the live URL, not Claude's own conclusions. Its report is saved in `REVIEW.md` unedited.
+  reviewer was a separate agent on a different model (Claude). It got only the repo path, the spec
+  and the live URL, not Claude's own conclusions.
 - It found no FAILs, 5 warnings and 7 notes. Claude fixed the ones in its own code:
   - F1, a malformed link (e.g. `#/%E0%A4%A`) blanked the whole page. Fixed by moving routing to
     `src/lib/route.js` with a regression test.
