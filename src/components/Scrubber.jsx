@@ -1,9 +1,9 @@
 import { fmtHour } from '../lib/format.js';
 
-export default function Scrubber({ timeline, idx, setIdx, playing, setPlaying, kickoff, final }) {
+export default function Scrubber({ timeline, idx, setIdx, playing, setPlaying, kickoff, final, from = 0, to = timeline.length - 1 }) {
   const last = timeline.length - 1;
   const ts = timeline[idx];
-  const status = kickoff && ts > kickoff ? 'after est. kickoff' : kickoff ? `${Math.round((kickoff - ts) / 3600)}h before est. kickoff` : '';
+  const status = kickoff ? relativeToKickoff(ts - kickoff) : '';
   return (
     <div className="scrubber">
       <button className="play" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause replay' : 'Play replay'}>
@@ -11,8 +11,8 @@ export default function Scrubber({ timeline, idx, setIdx, playing, setPlaying, k
       </button>
       <input
         type="range"
-        min={0}
-        max={last}
+        min={from}
+        max={to}
         value={idx}
         onChange={(e) => {
           setPlaying(false);
@@ -26,4 +26,15 @@ export default function Scrubber({ timeline, idx, setIdx, playing, setPlaying, k
       </div>
     </div>
   );
+}
+
+/** "2h 15m before est. kickoff" / "est. 1h 05m into game" / "3d before est. kickoff". */
+function relativeToKickoff(seconds) {
+  const abs = Math.abs(seconds);
+  const d = Math.floor(abs / 86400);
+  const h = Math.floor((abs % 86400) / 3600);
+  const m = Math.round((abs % 3600) / 60);
+  const dur = d >= 1 ? `${d}d ${h}h` : h >= 1 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+  if (seconds < 0) return `${dur} before est. kickoff`;
+  return abs <= 4.5 * 3600 ? `est. ${dur} into game` : 'after the game';
 }

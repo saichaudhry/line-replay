@@ -1,7 +1,7 @@
 import { fmtHour } from '../lib/format.js';
 
-export default function SteamList({ moves, timeline, team, setIdx }) {
-  if (!moves.length) return <p className="empty small">No moves of 4¢+ within 3 hours.</p>;
+export default function SteamList({ moves, timeline, team, setIdx, kickoff }) {
+  if (!moves.length) return <p className="empty small">No steam moves in this range.</p>;
   return (
     <ol className="steam">
       {moves.slice(0, 8).map((m) => (
@@ -13,7 +13,10 @@ export default function SteamList({ moves, timeline, team, setIdx }) {
             <span>
               {team} {m.from.toFixed(1)} → {m.to.toFixed(1)}
             </span>
-            <small className="mono">{fmtHour(timeline[m.start])}</small>
+            <small className="mono">
+              {kickoff && timeline[m.end] > kickoff && <span className="badge">in-game</span>}
+              {fmtHour(timeline[m.start])}
+            </small>
           </button>
         </li>
       ))}

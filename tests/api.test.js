@@ -93,3 +93,34 @@ test('a finished game ends at its last candle instead of running flat to now', (
   assert.deepEqual(trimToLastCandle(timeline, candles), [3600, 7200]);
   assert.deepEqual(trimToLastCandle(timeline, new Map()), [3600]); // never empty
 });
+
+test('game-day detail: 1-minute candles land on a 5-minute grid around kickoff', async () => {
+  const ev = 'KXNFLGAME-26NOV29BALHOU';
+  const kickoff = Date.parse('2026-11-29T18:00:00Z') / 1000; // Kalshi end time 21:00Z − 3h
+  const minute = (ts, cents) => ({ end_period_ts: ts, yes_bid: { close_dollars: (cents / 100).toFixed(2) }, yes_ask: { close_dollars: (cents / 100).toFixed(2) } });
+  let asked;
+  fakeKalshi({
+    [`/events/${ev}`]: { event: { event_ticker: ev, title: 'Baltimore vs Houston', markets: [mlMarket(ev, 'BAL', 'Baltimore'), mlMarket(ev, 'HOU', 'Houston')] } },
+    '/markets/candlesticks': (url) => {
+      asked = url.searchParams;
+      return {
+        markets: url.searchParams.get('market_tickers').split(',').map((t) => ({
+          market_ticker: t,
+          // trades at 18:02 (60¢) and 18:07 (40¢); nothing else
+          candlesticks: [minute(kickoff + 120, 60), minute(kickoff + 420, 40)],
+        })),
+      };
+    },
+  });
+  const now = kickoff + 600; // 18:10, game in progress
+  const game = await loadGame(ev, { now, detail: 'game' });
+  assert.equal(asked.get('period_interval'), '1');
+  assert.equal(game.step, 300);
+  assert.equal(game.timeline[0], kickoff - 2 * 3600); // window opens 2h before kickoff
+  assert.equal(game.timeline.at(-1), kickoff + 600);
+  const hou = game.markets.find((m) => m.team === 'HOU').series;
+  // 18:00 -> no trade yet; 18:05 -> latest at/before is the 18:02 candle; 18:10 -> the 18:07 candle
+  assert.deepEqual(hou.slice(-3), [null, 60, 40]);
+
+  await assert.rejects(loadGame(ev, { now: kickoff - 3 * 3600, detail: 'game' }), /starts 2 hours before kickoff/);
+});

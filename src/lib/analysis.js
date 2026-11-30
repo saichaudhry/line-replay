@@ -21,6 +21,22 @@ export function homeMoneyline(game) {
   return game.markets.find((m) => m.type === 'moneyline' && m.team === game.home) || null;
 }
 
+/**
+ * Totals ladder at hour i: "Over X points" at c¢ is already cumulative, P(total > X) = c/100,
+ * so it has the same shape as a margin ladder and Sai's marginPmf/medianMargin apply unchanged.
+ */
+export function totalsLadderAt(game, i) {
+  return game.markets
+    .filter((m) => m.type === 'total' && m.series[i] !== null && m.strike !== null)
+    .map((m) => ({ margin: m.strike, p: m.series[i] / 100 }))
+    .sort((a, b) => a.margin - b.margin);
+}
+
+export function analyzeTotals(game, i) {
+  const ladder = totalsLadderAt(game, i);
+  return { pmf: attempt(() => marginPmf(ladder)), median: attempt(() => medianMargin(ladder)), n: ladder.length };
+}
+
 /** Everything the panels need for hour i. */
 export function analyzeHour(game, i) {
   const ladder = attempt(() => toMarginLadder(spreadsAt(game, i), game.home));
@@ -44,6 +60,6 @@ export function impliedWinSeries(game) {
   );
 }
 
-export function steamMoves(series) {
-  return attempt(() => steam(series, { windowHours: 3, minCents: 4 }));
+export function steamMoves(series, { windowHours = 3, minCents = 4 } = {}) {
+  return attempt(() => steam(series, { windowHours, minCents }));
 }

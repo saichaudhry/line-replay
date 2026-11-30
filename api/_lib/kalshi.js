@@ -4,6 +4,9 @@
 export const BASE = 'https://api.elections.kalshi.com/trade-api/v2';
 const SERIES = { moneyline: 'KXNFLGAME', spread: 'KXNFLSPREAD', total: 'KXNFLTOTAL' };
 const TICKERS_PER_CANDLE_CALL = 20; // 27 worked, 46 failed when tested on 2026-11-29
+const FINE_STEP = 5 * 60; // game-day detail: 1-minute candles sampled every 5 minutes
+const FINE_BEFORE = 2 * 3600; // game-day window starts 2h before estimated kickoff
+const FINE_AFTER = 5 * 3600; // ...and ends at most 5h after it
 const HOUR = 3600;
 
 export class KalshiError extends Error {
@@ -35,23 +38,24 @@ export function candleCents(candle) {
 }
 
 /**
- * Put sparse per-market candles on one shared hourly timeline.
- * Candles only exist for hours with activity, so each value is carried forward until
- * the next candle. Hours before a market's first candle are null.
- * @param {number[]} timeline  end-of-hour unix timestamps, ascending
+ * Put sparse per-market candles on one shared timeline.
+ * Candles only exist for periods with activity, so each timeline point takes the latest candle
+ * ending at or before it (carry-forward). Points before a market's first candle are null.
+ * Works for any step: hourly candles on an hourly grid, or 1-minute candles on a 5-minute grid.
+ * @param {number[]} timeline  period-end unix timestamps, ascending
  * @param {object[]} candles   Kalshi candles, any order
  * @returns {(number|null)[]}  one price (cents) per timeline entry
  */
 export function alignToTimeline(timeline, candles) {
-  const byTs = new Map();
-  for (const c of candles || []) {
-    const cents = candleCents(c);
-    if (cents !== null) byTs.set(c.end_period_ts, cents);
-  }
+  const priced = (candles || [])
+    .map((c) => ({ ts: c.end_period_ts, cents: candleCents(c) }))
+    .filter((c) => c.cents !== null)
+    .sort((a, b) => a.ts - b.ts);
   const out = [];
   let last = null;
+  let j = 0;
   for (const ts of timeline) {
-    if (byTs.has(ts)) last = byTs.get(ts);
+    while (j < priced.length && priced[j].ts <= ts) last = priced[j++].cents;
     out.push(last);
   }
   return out;
@@ -63,10 +67,15 @@ export function alignToTimeline(timeline, candles) {
  * has a timestamp later than "now" and would be dropped if we rounded endTs down.
  */
 export function hourlyTimeline(startTs, endTs) {
-  const first = Math.ceil(startTs / HOUR) * HOUR;
-  const last = Math.ceil(endTs / HOUR) * HOUR;
+  return stepTimeline(startTs, endTs, HOUR);
+}
+
+/** Same as hourlyTimeline for any step in seconds. */
+export function stepTimeline(startTs, endTs, step) {
+  const first = Math.ceil(startTs / step) * step;
+  const last = Math.ceil(endTs / step) * step;
   const out = [];
-  for (let t = first; t <= last; t += HOUR) out.push(t);
+  for (let t = first; t <= last; t += step) out.push(t);
   return out;
 }
 
@@ -167,7 +176,7 @@ export async function listGames() {
   return games;
 }
 
-async function candlesFor(tickers, startTs, endTs) {
+async function candlesFor(tickers, startTs, endTs, periodMinutes = 60) {
   const chunks = [];
   for (let i = 0; i < tickers.length; i += TICKERS_PER_CANDLE_CALL) chunks.push(tickers.slice(i, i + TICKERS_PER_CANDLE_CALL));
   const results = await Promise.all(
@@ -176,7 +185,7 @@ async function candlesFor(tickers, startTs, endTs) {
         market_tickers: chunk.join(','),
         start_ts: startTs,
         end_ts: endTs,
-        period_interval: 60,
+        period_interval: periodMinutes,
       }, { timeoutMs: 12000 }),
     ),
   );
@@ -186,11 +195,13 @@ async function candlesFor(tickers, startTs, endTs) {
 }
 
 /**
- * Everything the game page needs: the three market families and their aligned hourly history.
+ * Everything the game page needs: the three market families and their aligned price history.
+ * Default: hourly, up to `days` back. With `detail: 'game'`: 5-minute steps (from 1-minute
+ * candles) covering the game itself, 2h before estimated kickoff to 5h after.
  * @param {string} eventTicker any of KXNFLGAME/SPREAD/TOTAL-<suffix>
- * @param {{days?: number, now?: number}} opts
+ * @param {{days?: number, now?: number, detail?: 'week'|'game'}} opts
  */
-export async function loadGame(eventTicker, { days = 7, now = Math.floor(Date.now() / 1000) } = {}) {
+export async function loadGame(eventTicker, { days = 7, now = Math.floor(Date.now() / 1000), detail = 'week' } = {}) {
   const suffix = gameSuffix(eventTicker);
   const [ml, spread, total] = await Promise.all(
     Object.entries(SERIES).map(([, series]) =>
@@ -206,10 +217,21 @@ export async function loadGame(eventTicker, { days = 7, now = Math.floor(Date.no
   ];
 
   const kickoff = estimatedKickoff(ml.event.markets?.[0]);
-  const opened = Math.min(...markets.map((m) => Date.parse(m.openTime) / 1000).filter(Number.isFinite));
-  const startTs = Math.max(Number.isFinite(opened) ? opened : now - days * 86400, now - days * 86400);
-  const fullTimeline = hourlyTimeline(startTs, now);
-  const candles = await candlesFor(markets.map((m) => m.ticker), startTs, fullTimeline.at(-1) ?? now);
+  let startTs;
+  let fullTimeline;
+  let period = 60;
+  if (detail === 'game') {
+    if (!kickoff) throw new KalshiError('No kickoff time for this game, so game-day detail is unavailable', 404);
+    startTs = kickoff - FINE_BEFORE;
+    if (now < startTs) throw new KalshiError('Game-day detail starts 2 hours before kickoff', 400);
+    fullTimeline = stepTimeline(startTs, Math.min(now, kickoff + FINE_AFTER), FINE_STEP);
+    period = 1;
+  } else {
+    const opened = Math.min(...markets.map((m) => Date.parse(m.openTime) / 1000).filter(Number.isFinite));
+    startTs = Math.max(Number.isFinite(opened) ? opened : now - days * 86400, now - days * 86400);
+    fullTimeline = hourlyTimeline(startTs, now);
+  }
+  const candles = await candlesFor(markets.map((m) => m.ticker), startTs, fullTimeline.at(-1) ?? now, period);
 
   // A finished game stops producing candles; without trimming, the replay would run on past the
   // final whistle as a flat line still labelled "live". End it at the last candle instead.
@@ -228,6 +250,8 @@ export async function loadGame(eventTicker, { days = 7, now = Math.floor(Date.no
     home,
     kickoff,
     final,
+    detail,
+    step: detail === 'game' ? FINE_STEP : HOUR,
     timeline,
     markets: markets.map(({ openTime, ...m }) => ({ ...m, series: alignToTimeline(timeline, candles.get(m.ticker)) })),
   };

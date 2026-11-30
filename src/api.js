@@ -18,4 +18,4 @@ async function getJson(path) {
 }
 
 export const fetchGames = () => getJson('/api/games').then((b) => b.games);
-export const fetchGame = (event) => getJson(`/api/game?event=${encodeURIComponent(event)}`);
+export const fetchGame = (event, detail = 'week') => getJson(`/api/game?event=${encodeURIComponent(event)}${detail === 'game' ? '&detail=game' : ''}`);

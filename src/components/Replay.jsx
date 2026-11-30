@@ -1,45 +1,144 @@
 import { useEffect, useMemo, useState } from 'react';
-import { analyzeHour, homeMoneyline, impliedWinSeries, steamMoves } from '../lib/analysis.js';
+import { fetchGame } from '../api.js';
+import { analyzeHour, analyzeTotals, homeMoneyline, impliedWinSeries, steamMoves } from '../lib/analysis.js';
 import { fmtPct, fmtSigned } from '../lib/format.js';
 import Scrubber from './Scrubber.jsx';
 import WinChart from './WinChart.jsx';
-import MarginChart from './MarginChart.jsx';
+import Histogram from './Histogram.jsx';
 import SteamList from './SteamList.jsx';
 import Pending from './Pending.jsx';
 
 // The game page. Lives in its own file so the chart library (recharts, most of the bundle)
 // is only downloaded when someone opens a game, not on the game list.
-export default function Replay({ game }) {
+
+const HOUR = 3600;
+const GAME_DAY_LEAD = 2 * HOUR; // the backend's game-day detail starts 2h before kickoff
+
+/** Index window [from, to] for a zoom choice on the HOURLY data. Game day uses its own dataset. */
+export function zoomWindow(timeline, zoom) {
+  const last = timeline.length - 1;
+  if (zoom === '48h') return [Math.max(0, last - 48), last];
+  return [0, last];
+}
+
+// Steam settings per resolution: hourly data looks for 4¢ in 3 hours; 5-minute game-day data
+// looks for 8¢ in 30 minutes (6 steps), since in-game prices move much faster.
+const STEAM = {
+  week: { windowHours: 3, minCents: 4, label: '4¢+ within 3h' },
+  game: { windowHours: 6, minCents: 8, label: '8¢+ within 30 min' },
+};
+
+const ZOOMS = [
+  ['week', 'Week'],
+  ['48h', '48h'],
+  ['game', 'Game day'],
+];
+
+export default function Replay({ game: week }) {
+  const gameDayReady = Boolean(week.kickoff && Date.now() / 1000 >= week.kickoff - GAME_DAY_LEAD);
+  const [zoom, setZoom] = useState(week.final && gameDayReady ? 'game' : 'week');
+  const [fine, setFine] = useState({ status: 'idle' });
+
+  // Game day = a separate, finer dataset (5-minute steps). Fetched once, on first use.
+  useEffect(() => {
+    if (zoom !== 'game' || fine.status !== 'idle') return;
+    setFine({ status: 'loading' });
+    fetchGame(week.event, 'game')
+      .then((data) => setFine({ status: 'ok', data }))
+      .catch((err) => setFine({ status: 'error', error: err.message }));
+  }, [zoom, fine.status, week.event]);
+
+  const zoomControl = (
+    <Segmented
+      value={zoom}
+      onChange={setZoom}
+      options={ZOOMS.map(([v, l]) => [v, l, v === 'game' && !gameDayReady ? 'Available from 2h before kickoff' : null])}
+      label="Zoom"
+    />
+  );
+
+  if (zoom === 'game' && fine.status !== 'ok') {
+    return (
+      <div className="replay">
+        <Title game={week} />
+        <div className="panel-head">{zoomControl}</div>
+        {fine.status === 'error' ? (
+          <div className="error" role="alert">
+            Couldn't load game-day detail: {fine.error}{' '}
+            <button className="link" onClick={() => setFine({ status: 'idle' })}>
+              Try again
+            </button>
+          </div>
+        ) : (
+          <p className="loading mono">loading minute-by-minute prices…</p>
+        )}
+      </div>
+    );
+  }
+  const game = zoom === 'game' ? fine.data : week;
+  // key: switching dataset remounts the body, so the selected step resets cleanly.
+  return <ReplayBody key={zoom === 'game' ? 'game' : 'week'} game={game} zoom={zoom} setZoom={setZoom} zoomControl={zoomControl} />;
+}
+
+function Title({ game }) {
+  const awayName = game.title.split(' vs ')[0];
+  const homeName = game.title.split(' vs ')[1] || game.home;
+  return (
+    <div className="title-row">
+      <h1>
+        {awayName} <span className="at">@</span> {homeName}
+        {game.final && <span className="final-tag mono">final</span>}
+      </h1>
+      <a href="#/" className="back mono">
+        ← all games
+      </a>
+    </div>
+  );
+}
+
+function ReplayBody({ game, zoom, setZoom, zoomControl }) {
   const last = game.timeline.length - 1;
   const [idx, setIdx] = useState(last);
   const [playing, setPlaying] = useState(false);
+  const [dist, setDist] = useState('margin');
+  const [from, to] = zoomWindow(game.timeline, zoom);
+  const steamCfg = STEAM[game.detail === 'game' ? 'game' : 'week'];
+
   const ml = homeMoneyline(game);
   const hasSpreads = game.markets.some((m) => m.type === 'spread');
+  const hasTotals = game.markets.some((m) => m.type === 'total');
 
-  // Replay: step one hour every 120ms; restart from the beginning if already at the end.
+  // Keep the selected hour inside the zoom window when the window changes.
+  useEffect(() => {
+    setIdx((i) => Math.min(Math.max(i, from), to));
+  }, [from, to]);
+
+  // Replay: step one hour every 120ms (slower when zoomed in); restart from the window start if at the end.
   useEffect(() => {
     if (!playing) return undefined;
-    if (idx >= last) setIdx(0);
-    const id = setInterval(() => {
-      setIdx((i) => {
-        if (i >= last) {
-          setPlaying(false);
-          return i;
-        }
-        return i + 1;
-      });
-    }, 120);
+    if (idx >= to) setIdx(from);
+    const id = setInterval(
+      () =>
+        setIdx((i) => {
+          if (i >= to) {
+            setPlaying(false);
+            return i;
+          }
+          return i + 1;
+        }),
+      to - from > 60 ? 120 : 300,
+    );
     return () => clearInterval(id);
-  }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [playing, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Arrow keys step through hours.
+  // Arrow keys step through hours; Space plays/pauses.
   useEffect(() => {
     const onKey = (e) => {
       // Focused inputs/buttons already handle arrows and Space natively; handling them here too
       // would step two hours per press (slider) or toggle play twice (button).
       if (['INPUT', 'BUTTON', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-      if (e.key === 'ArrowLeft') setIdx((i) => Math.max(0, i - 1));
-      if (e.key === 'ArrowRight') setIdx((i) => Math.min(last, i + 1));
+      if (e.key === 'ArrowLeft') setIdx((i) => Math.max(from, i - 1));
+      if (e.key === 'ArrowRight') setIdx((i) => Math.min(to, i + 1));
       if (e.key === ' ') {
         e.preventDefault();
         setPlaying((p) => !p);
@@ -47,69 +146,125 @@ export default function Replay({ game }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [last]);
+  }, [from, to]);
 
   const implied = useMemo(() => (hasSpreads ? impliedWinSeries(game) : null), [game, hasSpreads]);
-  const moves = useMemo(() => (ml ? steamMoves(ml.series) : null), [ml]);
+  const moves = useMemo(() => (ml ? steamMoves(ml.series, steamCfg) : null), [ml, steamCfg]);
   const hour = hasSpreads ? analyzeHour(game, idx) : null;
+  const totals = hasTotals ? analyzeTotals(game, idx) : null;
 
   const mlNow = ml?.series[idx] ?? null;
   const impliedNow = implied?.ok ? implied.value[idx] : null;
   const gap = mlNow !== null && impliedNow !== null ? mlNow - impliedNow : null;
-  const awayName = game.title.split(' vs ')[0];
-  const homeName = game.title.split(' vs ')[1] || game.home;
+  const spreadNow = hour?.median?.ok ? hour.median.value : null;
+  const totalNow = totals?.median?.ok ? totals.median.value : null;
+  const signed = (x) => (x > 0 ? `+${x}` : `${x}`);
 
   return (
     <div className="replay">
-      <div className="title-row">
-        <h1>
-          {awayName} <span className="at">@</span> {homeName}
-        </h1>
-        <a href="#/" className="back mono">
-          ← all games
-        </a>
-      </div>
+      <Title game={game} />
 
-      <Scrubber timeline={game.timeline} idx={idx} setIdx={setIdx} playing={playing} setPlaying={setPlaying} kickoff={game.kickoff} final={game.final} />
+      <Scrubber timeline={game.timeline} idx={idx} setIdx={setIdx} playing={playing} setPlaying={setPlaying} kickoff={game.kickoff} final={game.final} from={from} to={to} />
 
       <div className="stats">
         <Stat label={`${game.home} moneyline`} value={fmtPct(mlNow, 1)} />
         <Stat label="spread-implied win" value={implied?.ok ? fmtPct(impliedNow, 1) : '–'} />
-        <Stat label="ML − spread gap" value={gap === null ? '–' : `${fmtSigned(gap)}¢`} warn={gap !== null && Math.abs(gap) >= 3} />
-        <Stat label="implied spread" value={hour?.median?.ok && hour.median.value !== null ? `${game.home} ${fmtSigned(-hour.median.value)}` : '–'} />
+        <Stat label="ML − spread gap" value={gap === null ? '–' : `${fmtSigned(gap)}¢`} warn={gap !== null && Math.abs(gap) >= 3} title="Moneyline minus the win % implied by the spread ladder. 3¢+ means the two markets disagree." />
+        <Stat label="implied spread" value={spreadNow === null ? '–' : `${game.home} ${fmtSigned(-spreadNow)}`} />
+        <Stat label="implied total" value={totalNow === null ? '–' : totalNow.toFixed(1)} />
       </div>
 
       <section className="panel">
-        <h2>
-          Win probability <small>solid = moneyline · dashed = implied by spread ladder · shaded = steam · click to jump</small>
-        </h2>
-        <WinChart game={game} ml={ml} implied={implied?.ok ? implied.value : null} moves={moves?.ok ? moves.value : null} idx={idx} setIdx={setIdx} />
+        <div className="panel-head">
+          <h2>
+            Win probability <small>solid = moneyline · dashed = implied by spread ladder · shaded = steam · click to jump</small>
+          </h2>
+          {zoomControl}
+        </div>
+        <WinChart game={game} ml={ml} implied={implied?.ok ? implied.value : null} moves={moves?.ok ? moves.value : null} idx={idx} setIdx={setIdx} from={from} to={to} />
         {implied && !implied.ok && <Pending error={implied.error} />}
       </section>
 
       <div className="grid2">
         <section className="panel">
-          <h2>
-            Final margin distribution <small>{game.home} − {game.away}, from the spread ladder at this hour</small>
-          </h2>
-          {!hasSpreads ? <p className="empty small">Kalshi has no spread markets for this game.</p> : hour.pmf.ok ? <MarginChart pmf={hour.pmf.value} home={game.home} away={game.away} /> : <Pending error={hour.pmf.error} />}
+          <div className="panel-head">
+            <h2>
+              {dist === 'margin' ? 'Final margin' : 'Total points'} distribution{' '}
+              <small>{dist === 'margin' ? `${game.home} − ${game.away}, from the spread ladder at this hour` : 'combined score, from the totals ladder at this hour'}</small>
+            </h2>
+            <Segmented
+              value={dist}
+              onChange={setDist}
+              options={[
+                ['margin', 'Margin', hasSpreads ? null : 'No spread markets'],
+                ['total', 'Total', hasTotals ? null : 'No total markets'],
+              ]}
+              label="Distribution"
+            />
+          </div>
+          {dist === 'margin' ? (
+            !hasSpreads ? (
+              <p className="empty small">Kalshi has no spread markets for this game.</p>
+            ) : hour.pmf.ok ? (
+              <Histogram pmf={hour.pmf.value} median={spreadNow} split={0} fmtX={signed} tickStep={7} medianLabel={`${game.home}`} fmtMedian={(v) => fmtSigned(-v)} />
+            ) : (
+              <Pending error={hour.pmf.error} />
+            )
+          ) : !hasTotals ? (
+            <p className="empty small">Kalshi has no total markets for this game.</p>
+          ) : totals.pmf.ok ? (
+            <Histogram pmf={totals.pmf.value} median={totalNow} tickStep={7} medianLabel="total" />
+          ) : (
+            <Pending error={totals.pmf.error} />
+          )}
         </section>
         <section className="panel">
           <h2>
-            Steam <small>{game.home} moneyline moves of 4¢+ within 3h · click to jump</small>
+            Steam <small>{game.home} moneyline moves of {steamCfg.label} · click to jump</small>
           </h2>
-          {!ml ? <p className="empty small">No moneyline market.</p> : moves.ok ? <SteamList moves={moves.value} timeline={game.timeline} team={game.home} setIdx={setIdx} /> : <Pending error={moves.error} />}
+          {!ml ? (
+            <p className="empty small">No moneyline market.</p>
+          ) : moves.ok ? (
+            <SteamList
+              moves={moves.value}
+              timeline={game.timeline}
+              team={game.home}
+              kickoff={game.kickoff}
+              setIdx={(i) => {
+                if (i < from || i > to) {
+                  setZoom('week'); // only possible from 48h; week covers every hour
+                  return;
+                }
+                setIdx(i);
+              }}
+            />
+          ) : (
+            <Pending error={moves.error} />
+          )}
         </section>
       </div>
     </div>
   );
 }
 
-function Stat({ label, value, warn }) {
+function Stat({ label, value, warn, title }) {
   return (
-    <div className={`stat ${warn ? 'warn' : ''}`}>
+    <div className={`stat ${warn ? 'warn' : ''}`} title={title}>
       <small>{label}</small>
       <strong className="mono">{value}</strong>
+    </div>
+  );
+}
+
+/** Small segmented control. options: [value, label, disabledReason|null][] */
+function Segmented({ value, onChange, options, label }) {
+  return (
+    <div className="seg" role="group" aria-label={label}>
+      {options.map(([v, l, disabled]) => (
+        <button key={v} className={v === value ? 'on' : ''} aria-pressed={v === value} disabled={Boolean(disabled)} title={disabled || undefined} onClick={() => onChange(v)}>
+          {l}
+        </button>
+      ))}
     </div>
   );
 }
