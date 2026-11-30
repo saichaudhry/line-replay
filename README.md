@@ -50,7 +50,14 @@ api/game.js    GET /api/game?event=TICKER  ML + spread + total markets with   (c
    │ unsigned GET
    ▼
 Kalshi public API  /events, /markets/candlesticks (batched 20 tickers per call)
+ESPN public scoreboard  real kickoff times + final scores (optional: on failure the app
+                        falls back to Kalshi's end time − 3h and shows no scores)
 ```
+- `api/_lib/espn.js`: ESPN scoreboard per game date, joined to Kalshi by team codes (ESPN `WSH`/`JAX`
+  = Kalshi `WAS`/`JAC`). Kalshi has no kickoff time (its NFL time field is the expected END of the game,
+  and it can be wrong) and no scores, so ESPN fills both.
+- `GET /api/games?past=1`: finished games from the last 3 weeks (Kalshi `status=settled`).
+- `GET /api/game?event=…&detail=game`: 1-minute candles on a 5-minute grid, 2h before to 5h after kickoff.
 - `api/_lib/kalshi.js`: fetch with timeouts, dollar-string → cents parsing, and alignment of sparse
   hourly candles onto one shared timeline (carry-forward). Kalshi labels a candle by the end of its
   hour, so the timeline runs to the end of the current hour to include live prices.

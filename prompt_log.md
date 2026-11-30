@@ -129,3 +129,20 @@ frontend work was not included in these commits. No deployment or push was made.
 - **Sanity check against reality:** at the final step of BAL@HOU, Sai's `marginPmf` puts 98% on "+3".
   ESPN's final score was HOU 26, BAL 23.
 - **Tests:** 24 passing (including Sai's movement tests and a new game-day backend test).
+
+### 2026-11-30: past matchups (Claude Code, Opus 5.5)
+**Prompt** (verbatim):
+> do past matchups as well ,
+
+**[Claude]** Factual record:
+- Kalshi lists finished games as `status=settled` events (54 of the first 200 came back with no
+  markets attached and are skipped). A `min_close_ts` filter limits the list to the last 3 weeks: 43 games.
+- Kalshi has no scores and no real kickoff, so ESPN's public scoreboard was added (no key). Checks:
+  ESPN rejects date ranges (HTTP 400), so it is queried once per game date. All 43 games matched
+  after mapping WSH→WAS and JAX→JAC.
+- This exposed another bad Kalshi time. NE@LAC on 11-29 is listed for 04:20Z (end of a night game),
+  but it settled at 00:11Z, and ESPN has kickoff at 21:05Z. Game day had been showing the wrong window
+  for that game. Now ESPN's kickoff is used whenever it is available.
+- Features: Upcoming / Past tabs, final scores on the cards, the score in the game title, and the real
+  final margin/total marked on the histograms (NE 35, LAC 10 → "final −25", well beyond the ladder).
+- Tests: 28 unit tests, including a simulated ESPN outage. 34/34 browser checks pass on production (commit 326a5fb).
