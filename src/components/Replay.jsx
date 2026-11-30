@@ -144,7 +144,8 @@ function ReplayBody({ game, zoom, setZoom, zoomControl }) {
     const onKey = (e) => {
       // Focused inputs/buttons already handle arrows and Space natively; handling them here too
       // would step two hours per press (slider) or toggle play twice (button).
-      if (['INPUT', 'BUTTON', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      // Links too: Space on a focused link would otherwise be swallowed (REVIEW.md F8).
+      if (['INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'A'].includes(e.target.tagName)) return;
       if (e.key === 'ArrowLeft') setIdx((i) => Math.max(from, i - 1));
       if (e.key === 'ArrowRight') setIdx((i) => Math.min(to, i + 1));
       if (e.key === ' ') {

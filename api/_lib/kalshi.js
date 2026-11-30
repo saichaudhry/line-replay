@@ -199,7 +199,11 @@ export async function listGames({ past = false, now = Math.floor(Date.now() / 10
       home: teams[1] || null,
     };
   });
-  games.sort((a, b) => String(a.kickoff).localeCompare(String(b.kickoff)) * (past ? -1 : 1));
+  // Newest first for past games, soonest first otherwise; games with no kickoff always go last (REVIEW.md F6).
+  games.sort((a, b) => {
+    if (!a.kickoff || !b.kickoff) return (a.kickoff ? 0 : 1) - (b.kickoff ? 0 : 1);
+    return a.kickoff.localeCompare(b.kickoff) * (past ? -1 : 1);
+  });
   return games;
 }
 
@@ -262,7 +266,10 @@ export async function loadGame(eventTicker, { days = 7, now = Math.floor(Date.no
 
   // A finished game stops producing candles; without trimming, the replay would run on past the
   // final whistle as a flat line still labelled "live". End it at the last candle instead.
-  const final = markets.some((m) => m.type === 'moneyline' && m.status !== 'active');
+  // REVIEW.md F3: "not active" also matches paused or not-yet-open markets. Prefer ESPN's
+  // completed flag; without ESPN, only Kalshi's post-game statuses count as final.
+  const POST_GAME = ['determined', 'finalized', 'settled'];
+  const final = espn ? espn.completed : markets.some((m) => m.type === 'moneyline' && POST_GAME.includes(m.status));
   const timeline = final ? trimToLastCandle(fullTimeline, candles) : fullTimeline;
 
   const codes = suffix.slice(7);

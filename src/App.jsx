@@ -2,19 +2,15 @@ import { Component, lazy, Suspense, useEffect, useState } from 'react';
 import { fetchGames, fetchGame } from './api.js';
 import GamePicker from './components/GamePicker.jsx';
 import { groupByWeek, weekRange } from './lib/weeks.js';
+import { parseHash, isPast, pastWeek } from './lib/route.js';
 
 // Code-split: the replay page (and recharts) loads on demand. GameView starts the download
 // at the same time as the data fetch, so the two happen in parallel instead of one after the other.
 const loadReplay = () => import('./components/Replay.jsx');
 const Replay = lazy(loadReplay);
 
-// Route lives in the URL hash so any view can be shared or bookmarked:
-//   #/  upcoming · #/past, #/past/1, #/past/2  finished games this week / last week / 2 weeks ago
-//   #/KXNFLGAME-26NOV29BALHOU  one game
-const isPast = (route) => route === 'past' || /^past\/\d$/.test(route || '');
-const pastWeek = (route) => Math.min(Number((route || '').split('/')[1] || 0), MAX_WEEKS_AGO);
-const MAX_WEEKS_AGO = 2;
-const readRoute = () => decodeURIComponent(window.location.hash.replace(/^#\/?/, '')) || null;
+// Route lives in the URL hash so any view can be shared or bookmarked (see lib/route.js).
+const readRoute = () => parseHash(window.location.hash);
 
 export default function App() {
   const [event, setEvent] = useState(readRoute);

@@ -131,3 +131,25 @@ What happened / what I kept / what I changed and why:
 - Claude's own test bug: a browser check looked for "NOV 2" in capitals, but the day labels are only
   displayed in capitals through CSS. The text is "Nov 23", so the check reported a false FAIL. The check was fixed.
 - 30 unit tests pass. CI is green, and all browser checks pass on production (commit b5dea65).
+
+### 2026-11-30: SPEC.md and REVIEW.md (Claude Code, Opus 5.5 + Sonnet 5.5 reviewer)
+**Prompt** (verbatim):
+> great i did 1, 2 is just codex tinngs? can you do 3? or is it mine, what is 4
+
+**[Claude]** Factual record:
+- `REVIEW.md` follows the HW10 format: "REVIEW.md from a second agent… unedited agent output". The
+  reviewer was a separate agent on a different model (Claude Sonnet 5.5). It got only the repo path, the spec
+  and the live URL, not Claude's own conclusions. Its report is saved in `REVIEW.md` unedited.
+- It found no FAILs, 5 warnings and 7 notes. Claude fixed the ones in its own code:
+  - F1, a malformed link (e.g. `#/%E0%A4%A`) blanked the whole page. Fixed by moving routing to
+    `src/lib/route.js` with a regression test.
+  - F3, a "final" game was inferred from any non-active market status. Now ESPN's completed flag is used,
+    or Kalshi's post-game statuses when ESPN has no data.
+  - F6, games with no kickoff were sorted oddly.
+  - F8, Space was swallowed on a focused link.
+- Not changed: F2/F4/F5 (rate-limit amplification, 7-day history cap, all-or-nothing loading) were judged
+  acceptable for this project's scale. F7 (accessibility of SVG bars) was left as a known gap. F9 is about
+  `steam()` in `movement.js` and was left to Sai.
+- `SPEC.md`: the draft banner was replaced with an accurate note (written by Claude before any code, never
+  edited), and a "What changed after this spec" list was added.
+- 32 unit tests pass.

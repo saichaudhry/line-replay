@@ -1,8 +1,9 @@
 # SPEC: Line Replay (Project 3)
 
-> **Draft written by Claude (Opus 5.5, Claude Code) on 2026-11-29 from Sai's four answers**
-> (project = line tracker → web app, Sai hand-writes the movement analysis, Vite+React on Vercel,
-> public repo). Sai: edit or cross out anything you disagree with. Your edits go in the prompt log.
+> **Written by Claude (Opus 5.5, Claude Code) on 2026-11-29, before any app code**, from Sai's four
+> answers (project = line tracker → web app, Sai owns the movement analysis, Vite+React on Vercel,
+> public repo). It was not edited afterwards; the section at the bottom lists how the built app differs.
+> An independent agent's review of the code against this spec is in `REVIEW.md`.
 
 ## Goal
 Pick an NFL game and **replay how Kalshi's market priced it**: the moneyline, the full spread
@@ -59,3 +60,17 @@ Pure functions with no I/O. The signatures and tests are given; Sai writes the b
 4. `npm test` passes in CI (GitHub Actions) on every push, with tests covering `movement.js`
    and the price parsing.
 5. No API keys anywhere in the repo or git history.
+
+## What changed after this spec (added 2026-11-30, by Claude)
+- **ESPN scoreboard added** as a second public API (no key) for real kickoff times and final scores.
+  Kalshi's NFL time field turned out to be the expected *end* of the game, and was wrong for at least
+  one game (NE@LAC, 11-29).
+- **Past games**: finished games from the last 3 NFL weeks, with a week picker and final scores. The
+  actual result is marked on the histograms.
+- **Game day mode** replaces the "1-minute for the last 24h" stretch goal: 1-minute candles sampled every
+  5 minutes, from 2h before kickoff to the end of the game. Zoom also offers Week / 48h.
+- **Totals distribution** (a stretch goal) is done; NCAAF and per-hour share links are not.
+- **`movement.js` signatures** differ slightly from the list above: `steam` takes an options object and
+  `toMarginLadder` takes `{team, strike, cents}` quotes (see `REVIEW.md`).
+- **Review fixes** (`REVIEW.md`): F1 malformed-link crash, F3 "final" detection, F6 sort order, F8 Space key.
+
