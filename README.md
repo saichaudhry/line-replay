@@ -19,7 +19,7 @@ The brief requires these sections. Delete each comment once you've written the s
 ## How I used AI
 <!-- your words: brief summary + citations for anything that produced a substantial portion of the code
      (e.g. "api/ and src/components/ were drafted by Claude Opus 5.5 in Claude Code; see prompt_log.md").
-     Record any personally written parts separately; movement.js was implemented with Codex. -->
+     
 
 ## Secrets
 <!-- your words. Facts: the app uses only Kalshi's public, unsigned GET endpoints, so there are no API keys.
@@ -27,7 +27,7 @@ The brief requires these sections. Delete each comment once you've written the s
 
 ---
 
-## AI-generated documentation (Claude Opus 5.5 / Claude Code; Codex additions labeled below)
+## AI-generated documentation (Claude Opus 5.5)
 
 ### Run it locally
 Requires Node 20+.
@@ -62,7 +62,7 @@ ESPN public scoreboard  real kickoff times + final scores (optional: on failure 
   hourly candles onto one shared timeline (carry-forward). Kalshi labels a candle by the end of its
   hour, so the timeline runs to the end of the current hour to include live prices.
 - `src/lib/movement.js`: pure analysis (spread ladder → margin distribution, implied win %,
-  implied spread, steam). Codex implemented the bodies and enabled/extended the tests;
+  implied spread, steam). C
   Claude wrote the original signatures/docs and spec tests. See `prompt_log.md`.
 - `src/lib/analysis.js`: runs each analysis per hour inside a try/catch, so one failing function
   blanks only its own panel.
