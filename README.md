@@ -7,23 +7,46 @@ Sai: everything above the "AI-generated" heading must be written by you (brief: 
 The brief requires these sections. Delete each comment once you've written the section.
 -->
 
+# Line Replay
+
+**Live:** [Line Replay](https://line-replay.vercel.app) · **CI:** ![tests](https://github.com/saichaudhry/line-replay/actions/workflows/tests.yml/badge.svg)
+
 ## What it does
-<!-- your words -->
+
+Line Replay lets you replay how Kalshi NFL markets changed over time. You can explore moneyline, spread, and total prices, see the market’s implied margin distribution, and identify large price movements.
+
+The project builds on my HW8 Python tool, which recorded price snapshots and reported changes. I expanded that idea into a web app with interactive charts, replay controls, and past matchups. Kalshi supplies the market data, while ESPN supplies kickoff times and final scores when available.
 
 ## How to use it
-<!-- your words -->
+
+Open the live app and choose a game from the Upcoming or Past tab. On the game page, press play to replay the timeline or use the slider to inspect a particular moment. You can also use the arrow keys to step through time and Space to toggle playback.
+
+Watch how the prices and distributions change as you move through the game. Switch between Margin and Total to explore different outcomes, or use Game day zoom for a closer view around kickoff. For completed games, compare the market’s expectations with the final score and the marked final result.
+
+No account or API key is required.
 
 ## Features I'm most proud of
-<!-- your words: the margin distribution? the hand-written analysis? the replay? -->
+
+- **Building on my existing work:** I reused my HW8 groundwork and Kalshi MCP tool to develop a more complete application.
+- **Movement analysis:** I wrote the original function bodies in `src/lib/movement.js` from contracts Claude drafted. The calculations turn spread quotes into margin probabilities, estimate the implied spread and win probability, and detect large price moves.
+- **Interactive replay:** The timeline connects price changes with the distributions, making it easier to explore how expectations developed.
+- **Past matchups:** Final scores and result markers let users compare the market’s expectations with what actually happened.
 
 ## How I used AI
-<!-- your words: brief summary + citations for anything that produced a substantial portion of the code
-     (e.g. "api/ and src/components/ were drafted by Claude Opus 5.5 in Claude Code; see prompt_log.md").
-     
+
+I used Claude Code in the terminal with Claude Opus 5.5 for API investigation, scaffolding, much of `api/` and `src/components/`, testing, and CI setup. I also used my existing `kalshi-lookup` MCP server to check live tickers and raw field names before writing API code.
+
+Claude drafted the movement-analysis function signatures, documentation, and initial test contracts. I wrote the original implementation.
+
+I used AI through an iterative process of requesting changes, reviewing results, and checking behavior against real data. Those checks caught incorrect assumptions about candle timestamps and kickoff times. The development prompts and implementation history are recorded in [prompt_log.md](prompt_log.md).
 
 ## Secrets
-<!-- your words. Facts: the app uses only Kalshi's public, unsigned GET endpoints, so there are no API keys.
-     .env* is gitignored; the only local env file is Vercel's auto-generated .env.local (OIDC token), never committed. -->
+
+The app reads Kalshi’s public, unsigned endpoints and ESPN’s public scoreboard, so it does not require API keys or account credentials.
+
+Environment files matching `.env*` are ignored by Git. Vercel’s automatically generated local environment file can contain an OIDC token and should remain local. No credentials need to be added to the source code to run the app.
+
+---
 
 ---
 
