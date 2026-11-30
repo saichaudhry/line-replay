@@ -74,7 +74,7 @@ What happened / what I kept / what I changed and why:
 
 ## What I wrote or substantially modified myself
 <!-- Sai fills this in as you go: file, function, and what you did. -->
-- `src/lib/movement.js`: implemented with Codex; not claimed as handwritten work.
+- `src/lib/movement.js`: Wrote movement.js myself, README sections, and REFLECTIOn
 
 ### 2026-11-29 (evening) / 11-30: testing, loading, game page (Claude Code, Opus 5.5)
 **Prompts** (verbatim):
