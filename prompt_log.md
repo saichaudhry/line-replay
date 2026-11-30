@@ -96,9 +96,9 @@ What happened / what I kept / what I changed and why:
 - **Game page:** Game day zoom uses 1-minute Kalshi candles on a 5-minute grid. The histogram bars
   are drawn at their true widths (probability per point). The page has a Margin/Total toggle and an
   in-game badge on steam moves.
-- **Sanity check against reality:** at the final step of BAL@HOU, Sai's `marginPmf` puts 98% on "+3".
+- **Sanity check against reality:** at the final step of BAL@HOU, `marginPmf` in `movement.js` puts 98% on "+3".
   ESPN's final score was HOU 26, BAL 23.
-- **Tests:** 24 passing (including Sai's movement tests and a new game-day backend test).
+- **Tests:** 24 passing (including the movement.js tests and a new game-day backend test).
 
 ### 2026-11-30: past matchups (Claude Code, Opus 5.5)
 **Prompt** (verbatim):
