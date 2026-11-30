@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useState } from 'react';
 import { fetchGames, fetchGame } from './api.js';
 import GamePicker from './components/GamePicker.jsx';
+import { groupByWeek, weekRange } from './lib/weeks.js';
 
 // Code-split: the replay page (and recharts) loads on demand. GameView starts the download
 // at the same time as the data fetch, so the two happen in parallel instead of one after the other.
@@ -8,7 +9,11 @@ const loadReplay = () => import('./components/Replay.jsx');
 const Replay = lazy(loadReplay);
 
 // Route lives in the URL hash so any view can be shared or bookmarked:
-//   #/  upcoming games · #/past  finished games · #/KXNFLGAME-26NOV29BALHOU  one game
+//   #/  upcoming · #/past, #/past/1, #/past/2  finished games this week / last week / 2 weeks ago
+//   #/KXNFLGAME-26NOV29BALHOU  one game
+const isPast = (route) => route === 'past' || /^past\/\d$/.test(route || '');
+const pastWeek = (route) => Math.min(Number((route || '').split('/')[1] || 0), MAX_WEEKS_AGO);
+const MAX_WEEKS_AGO = 2;
 const readRoute = () => decodeURIComponent(window.location.hash.replace(/^#\/?/, '')) || null;
 
 export default function App() {
@@ -27,7 +32,7 @@ export default function App() {
         </a>
         <p className="tag">How the market priced it, hour by hour. NFL lines from Kalshi.</p>
       </header>
-      <main>{event && event !== 'past' ? <GameView event={event} key={event} /> : <Home past={event === 'past'} key={event || 'home'} />}</main>
+      <main>{event && !isPast(event) ? <GameView event={event} key={event} /> : <Home past={isPast(event)} week={pastWeek(event)} key={isPast(event) ? 'past' : 'home'} />}</main>
       <footer className="mono">Data: Kalshi public API (read-only). Not betting advice.</footer>
     </div>
   );
@@ -48,7 +53,8 @@ function useLoad(loader, deps) {
   return state;
 }
 
-function Home({ past }) {
+function Home({ past, week = 0 }) {
+  // The past list is fetched once; switching weeks only re-filters it (Home is keyed by tab, not week).
   const games = useLoad(() => fetchGames(past), [past]);
   return (
     <>
@@ -57,15 +63,48 @@ function Home({ past }) {
           Upcoming
         </a>
         <a href="#/past" className={past ? 'on' : ''} aria-current={past ? 'page' : undefined}>
-          Past 3 weeks
+          Past games
         </a>
       </nav>
       {games.status === 'loading' ? (
         <p className="loading mono">loading games…</p>
       ) : games.status === 'error' ? (
         <ErrorBox message={games.error} />
+      ) : past ? (
+        <PastWeeks games={games.data} week={week} />
       ) : (
-        <GamePicker games={games.data} past={past} onPick={(ev) => (window.location.hash = `/${ev}`)} />
+        <GamePicker games={games.data} onPick={(ev) => (window.location.hash = `/${ev}`)} />
+      )}
+    </>
+  );
+}
+
+const WEEK_NAMES = ['This week', 'Last week', '2 weeks ago'];
+
+/** Past games split into NFL weeks (Tue–Mon, Eastern), with a picker. */
+function PastWeeks({ games, week }) {
+  const now = Date.now();
+  const byWeek = groupByWeek(games, now);
+  const list = byWeek.get(week) || [];
+  return (
+    <>
+      <div className="weeks" role="group" aria-label="Week">
+        {WEEK_NAMES.map((name, n) => (
+          <a key={n} href={n ? `#/past/${n}` : '#/past'} className={n === week ? 'on' : ''} aria-current={n === week ? 'page' : undefined}>
+            <strong>{name}</strong>
+            <small className="mono">
+              {weekRange(n, now)} · {(byWeek.get(n) || []).length} games
+            </small>
+          </a>
+        ))}
+      </div>
+      {list.length ? (
+        <GamePicker games={list} past onPick={(ev) => (window.location.hash = `/${ev}`)} />
+      ) : (
+        <p className="empty">
+          No finished games {week === 0 ? 'yet this week' : 'that week'}.{' '}
+          {week === 0 && (byWeek.get(1) || []).length > 0 && <a href="#/past/1">See last week</a>}
+        </p>
       )}
     </>
   );

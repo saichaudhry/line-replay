@@ -145,7 +145,9 @@ function summarizeMarket(m, type) {
   };
 }
 
-const PAST_DAYS = 21; // "Past" tab: games whose markets closed in the last 3 weeks
+// Past tab: settled games whose markets closed in the last 25 days. Kalshi closes a game market ~2
+// days after kickoff, so this covers the 3 NFL weeks the picker shows (this week + 2 before).
+const PAST_DAYS = 25;
 
 /**
  * NFL games for the picker. Upcoming/live (status=open) soonest first, or with `past: true`
