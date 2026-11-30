@@ -1,5 +1,5 @@
 // Tests for src/lib/movement.js.
-// Claude wrote the original spec tests. Codex enabled them as each function was
+// Claude wrote the original spec tests. 
 // implemented and added edge cases; see prompt_log.md for authorship.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
