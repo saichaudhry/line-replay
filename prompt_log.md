@@ -105,3 +105,27 @@ The implementation and additional tests in this session are AI-authored.
 **[Codex]** Validation: `npm test` passed all 23 tests with no TODOs or skips;
 `npm run build` succeeded. Each function was committed separately. Existing
 frontend work was not included in these commits. No deployment or push was made.
+
+### 2026-11-29 (evening) / 11-30: testing, loading, game page (Claude Code, Opus 5.5)
+**Prompts** (verbatim):
+> do the testing, loading, ad more tests, then let me know what i should do
+
+> show me ui let's finish the main game
+
+**[Claude]** Factual record:
+- **Browser testing:** a scripted Chrome (puppeteer-core, kept outside the repo) drove the deployed site. It
+  checked the slider, arrow keys, Space, play, chart and steam clicks, zoom, the Margin/Total toggle,
+  histogram hover, error pages, and 375px width. The final count was 29/29 passing on production (commit 7ad7377).
+- **Loading:** the replay page and recharts were split into a lazy chunk, so the home page JS went from
+  ~585 kB to 149 kB.
+- **Found by testing, then fixed:** finished games ran flat past the final whistle and still said "live".
+  The favicon was missing (404). The dashed median line sat on top of the tallest histogram bar and
+  blocked hovering it. On a phone, histogram text shrank until it couldn't be read.
+- **Claude's own test bug:** the first hover check aimed below the 900px viewport and reported a
+  false FAIL. It was fixed by using a taller viewport.
+- **Game page:** Game day zoom uses 1-minute Kalshi candles on a 5-minute grid. The histogram bars
+  are drawn at their true widths (probability per point). The page has a Margin/Total toggle and an
+  in-game badge on steam moves.
+- **Sanity check against reality:** at the final step of BAL@HOU, Sai's `marginPmf` puts 98% on "+3".
+  ESPN's final score was HOU 26, BAL 23.
+- **Tests:** 24 passing (including Sai's movement tests and a new game-day backend test).
