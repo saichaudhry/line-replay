@@ -1,14 +1,5 @@
 # Line Replay
 
-**Live:** https://line-replay.vercel.app · **CI:** ![tests](https://github.com/saichaudhry/line-replay/actions/workflows/tests.yml/badge.svg)
-
-<!--
-Sai: everything above the "AI-generated" heading must be written by you (brief: "Write this yourself").
-The brief requires these sections. Delete each comment once you've written the section.
--->
-
-# Line Replay
-
 **Live:** [Line Replay](https://line-replay.vercel.app) · **CI:** ![tests](https://github.com/saichaudhry/line-replay/actions/workflows/tests.yml/badge.svg)
 
 ## What it does
