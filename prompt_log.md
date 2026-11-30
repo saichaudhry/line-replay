@@ -116,3 +116,18 @@ What happened / what I kept / what I changed and why:
 - Features: Upcoming / Past tabs, final scores on the cards, the score in the game title, and the real
   final margin/total marked on the histograms (NE 35, LAC 10 → "final −25", well beyond the ladder).
 - Tests: 28 unit tests, including a simulated ESPN outage. 34/34 browser checks pass on production (commit 326a5fb).
+
+### 2026-11-30: week picker for past games (Claude Code, Opus 5.5)
+**Prompts** (verbatim):
+> can we add past gameas for like the last week
+
+> yes ad a week picker
+
+**[Claude]** Factual record:
+- The Past tab already listed 3 weeks of games, so Claude offered three options. Sai picked the week picker.
+- NFL weeks run Tuesday to Monday in US Eastern time. A Monday-night kickoff (01:15 UTC Tuesday) has to
+  stay with that Sunday's games, and a test covers that case. Each week has its own link (`#/past/1`), and switching weeks
+  re-filters the list that was already fetched instead of fetching it again.
+- Claude's own test bug: a browser check looked for "NOV 2" in capitals, but the day labels are only
+  displayed in capitals through CSS. The text is "Nov 23", so the check reported a false FAIL. The check was fixed.
+- 30 unit tests pass. CI is green, and all browser checks pass on production (commit b5dea65).
