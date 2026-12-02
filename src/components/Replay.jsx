@@ -7,6 +7,8 @@ import WinChart from './WinChart.jsx';
 import Histogram from './Histogram.jsx';
 import SteamList from './SteamList.jsx';
 import Pending from './Pending.jsx';
+import PriceBoard from './PriceBoard.jsx';
+import Logo from './Logo.jsx';
 
 // The game page. Lives in its own file so the chart library (recharts, most of the bundle)
 // is only downloaded when someone opens a game, not on the game list.
@@ -87,7 +89,7 @@ function Title({ game }) {
   return (
     <div className="title-row">
       <h1>
-        {awayName} <span className="at">@</span> {homeName}
+        <Logo code={game.away} size={30} /> {awayName} <span className="at">@</span> <Logo code={game.home} size={30} /> {homeName}
         {sc ? (
           <span className="final-tag mono">
             {game.away} {sc.away} – {sc.home} {game.home}
@@ -256,6 +258,13 @@ function ReplayBody({ game, zoom, setZoom, zoomControl }) {
           )}
         </section>
       </div>
+
+      <section className="panel">
+        <h2>
+          Prices <small>every Kalshi line at this {game.detail === 'game' ? 'moment' : 'hour'}, in cents and American odds · highlighted = closest to 50¢</small>
+        </h2>
+        <PriceBoard game={game} idx={idx} />
+      </section>
     </div>
   );
 }

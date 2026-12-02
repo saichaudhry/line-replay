@@ -1,4 +1,5 @@
-import { fmtDay } from '../lib/format.js';
+import { fmtDay, fmtOdds } from '../lib/format.js';
+import Logo from './Logo.jsx';
 
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
@@ -44,11 +45,19 @@ function TeamRow({ team, home, score, final }) {
   const live = score !== undefined && score !== null;
   return (
     <div className={`team-row ${final && team.won ? 'won' : ''} ${final && team.won === false ? 'lost' : ''}`}>
-      <span>
+      <span className="team-name">
+        <Logo code={team.code} />
         {home && <span className="at">@ </span>}
         {team.name}
       </span>
-      <span className="mono price">{final || live ? (live ? score : '–') : mid === null ? '–' : `${mid}%`}</span>
+      {final || live ? (
+        <span className="mono price">{live ? score : '–'}</span>
+      ) : (
+        <span className="mono price" title="Kalshi moneyline (bid/ask midpoint) and the same price as American odds">
+          {mid === null ? '–' : `${mid}%`}
+          {mid !== null && <small className="odds">{fmtOdds(mid)}</small>}
+        </span>
+      )}
     </div>
   );
 }

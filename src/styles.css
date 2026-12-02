@@ -134,3 +134,23 @@ h1 { margin: 0 0 12px; font-size: 26px; letter-spacing: -0.02em; }
 .weeks a.on strong { color: var(--accent); }
 .weeks a:hover { border-color: var(--muted); }
 @media (max-width: 760px) { .weeks a { padding: 6px 8px; } .weeks a strong { font-size: 13px; } }
+
+/* Logos, odds, price board (added 2026-12-02) */
+.logo { display: inline-block; vertical-align: middle; object-fit: contain; flex: none; }
+.team-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.team-row { align-items: center; }
+.price .odds { margin-left: 6px; color: var(--muted); font-size: 11px; }
+h1 .logo { margin: 0 2px 4px 0; }
+.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding-bottom: 8px; }
+.board-col h3 { font-size: 13px; margin: 0 0 6px; }
+.board-col h3 small { color: var(--muted); font-weight: 400; }
+.board-col table { width: 100%; border-collapse: collapse; font-size: 12px; display: block; max-height: 280px; overflow-y: auto; }
+.board-col tbody { display: table; width: 100%; }
+.board-col td { padding: 3px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.board-col td.num { text-align: right; }
+.board-col td.odds { color: var(--muted); }
+.board-label { display: flex; align-items: center; gap: 6px; }
+.board-col tr.main td { background: rgba(79, 209, 165, 0.12); color: var(--accent); }
+@media (max-width: 760px) {
+  .board { grid-template-columns: 1fr; }
+}
