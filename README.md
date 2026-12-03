@@ -61,6 +61,8 @@ browser (React, src/)
 api/games.js   GET /api/games              open NFL games, soonest first      (cached 60s at the CDN)
 api/game.js    GET /api/game?event=TICKER  ML + spread + total markets with   (cached 120s)
                aligned hourly price history
+api/props.js   GET /api/props?event=TICKER player-prop ladders for the game   (cached 60s)
+               (current quotes, or settled results)
    │ unsigned GET
    ▼
 Kalshi public API  /events, /markets/candlesticks (batched 20 tickers per call)
@@ -72,6 +74,12 @@ ESPN public scoreboard  real kickoff times + final scores (optional: on failure 
   and it can be wrong) and no scores, so ESPN fills both.
 - `GET /api/games?past=1`: finished games from the last 3 weeks (Kalshi `status=settled`).
 - `GET /api/game?event=…&detail=game`: 1-minute candles on a 5-minute grid, 2h before to 5h after kickoff.
+- `api/_lib/props.js` (added 2026-12-02): Kalshi's per-player ladders (passing/rushing/receiving yards,
+  receptions, touchdowns). A rung "225+" at c¢ is P(stat > 224.5), so the implied line reuses
+  `medianMargin` the same way the totals distribution does. A snapshot only, not replayed: a game has
+  300–450 prop markets, and their history would cost ~20 more Kalshi calls per page view.
+- Logos come from ESPN's public CDN (`src/lib/teams.js`), resized to 64px. Prices are also shown as
+  American odds (`americanOdds` in `src/lib/format.js`: 60¢ → −150, 40¢ → +150).
 - `api/_lib/kalshi.js`: fetch with timeouts, dollar-string → cents parsing, and alignment of sparse
   hourly candles onto one shared timeline (carry-forward). Kalshi labels a candle by the end of its
   hour, so the timeline runs to the end of the current hour to include live prices.

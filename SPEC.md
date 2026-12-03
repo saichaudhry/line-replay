@@ -73,4 +73,7 @@ Pure functions with no I/O. The signatures and tests are given; Sai writes the b
 - **`movement.js` signatures** differ slightly from the list above: `steam` takes an options object and
   `toMarginLadder` takes `{team, strike, cents}` quotes (see `REVIEW.md`).
 - **Review fixes** (`REVIEW.md`): F1 malformed-link crash, F3 "final" detection, F6 sort order, F8 Space key.
+- **Added 2026-12-02** (Sai asked for logos, more pricing and player props): team logos, American odds,
+  a price board with every moneyline/spread/total rung at the selected step, and a player-props panel
+  (`/api/props`) with current quotes and implied lines, or settled results for finished games.
 

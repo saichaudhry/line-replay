@@ -136,3 +136,31 @@ into `groundwork/`, and scaffolded the app.
 - `SPEC.md`: the draft banner was replaced with an accurate note (written by Claude before any code, never
   edited), and a "What changed after this spec" list was added.
 - 32 unit tests pass.
+
+### 2026-12-02: logos, more pricing, player props (Claude Code, Opus 5.5)
+**Prompt** (verbatim):
+> let's work on the ux a little more, let's incorporate logos, more pricing, player props as well
+
+**[Claude]** Factual record:
+- Logos: ESPN's public logo CDN. All 32 team codes Kalshi uses were checked (each returned 200 when
+  WAS and JAC were mapped to ESPN's `wsh`/`jax`). The resized 64px images are about 3 KB each, versus
+  40 KB for the originals.
+- More pricing: game cards show the moneyline as American odds next to the percentage. The game page
+  has a new Prices panel listing every moneyline, spread and total rung at the selected hour, with the
+  rung closest to 50¢ highlighted. It needed no backend change, because the game payload already had
+  every rung's history.
+- Player props: Kalshi lists per-player ladders under the same game code (`KXNFLPASSYDS`, `KXNFLRSHYDS`,
+  `KXNFLRECYDS`, `KXNFLREC` and `KXNFLTD`, found by listing Kalshi's NFL series). The new endpoint
+  `/api/props` loads them separately from the game, so the charts never wait for props. The implied line
+  reuses Sai's `medianMargin`, the same way the totals panel does. `movement.js` was not changed. For
+  finished games, Kalshi's prices are post-settlement (99¢/1¢), so the panel shows which thresholds
+  paid out instead.
+- Problems caught before shipping:
+  - An untraded prop market reports a last price of "0.0000". That would have read as a real 0¢
+    price, so a last price now only counts if the market has volume.
+  - Many players' ladders never cross 50% (e.g. a receiver whose lowest rung is 45¢). The panel shows
+    "line < 10" for these instead of a blank.
+- Tests: 41 unit tests, including new `tests/format.test.js` and `tests/props.test.js`. Browser checks
+  pass on an upcoming game (KC@LAR) and a finished game (BAL@HOU), at 1280px and at 375px with no
+  horizontal scroll.
+
