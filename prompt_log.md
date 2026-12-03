@@ -180,3 +180,46 @@ into `groundwork/`, and scaffolded the app.
 - Tests: 45 unit tests (new `tests/candles.test.js`). 17/17 browser checks pass on an upcoming and a
   finished game, including 375px and Escape-to-close.
 
+### 2026-12-03: the live game, scoring plays and better candles (Claude Code, Opus 5.5)
+**Prompts** (verbatim, in order):
+> finish and update it, improve the cnadles, more variance/excitement in the win probablility for past games let's do just the live game, improve the ui make sure it passes the rubric
+
+> make sure all is done
+
+(sent with the full Project 3 assignment page pasted in)
+
+> how does the win probability work, let's add one more feature on this looks messy:
+
+(sent with the text of a market drawer for the long-shot line HOU −27.5 pasted in: a flat 1¢ hourly chart whose axis read 1.1 / 4.2 / 7.3 / 10.4)
+
+**[Claude]** Factual record:
+- Why past games looked flat: the game-day view opened 2h before kickoff on a 5-minute grid, so the
+  first 24 of 66 points were flat pre-game prices, and the last point (87¢) came before the
+  overtime field goal settled the game. Now a started game's view runs from 10 min before kickoff to
+  the final, on every 1-minute candle. For BAL@HOU that is 216 points, with HOU's price ranging from
+  10.5¢ to 99¢. Only real Kalshi prices are drawn; nothing is smoothed or simulated.
+- Scoring plays come from ESPN's game summary, joined to Kalshi's minute prices by real wall-clock time.
+  Checked on BAL@HOU: the tying TD (20:46:40Z) sits on the 34→47¢ jump and the OT field goal on 75→99¢.
+  A finished game now opens at kickoff (0–0) so Play runs the game. The scrubber shows the score at
+  the selected minute, and clicking a score in the strip jumps there.
+- Decisions made along the way:
+  - Steam at 8¢ flagged almost the whole game on minute data, so the game-day threshold became 10¢.
+    Sai's `steam()` is unchanged; only the window/threshold passed to it changed.
+  - A score's market reaction is measured from 2 min before, because ESPN logs a play about a
+    minute after the market has already moved.
+- Candles: for a started game, 1M/5M cover the game instead of "the last 3h before kickoff+5h"
+  (which missed the first half). Also added: round axis ticks, hollow up-candles, wheel / button zoom,
+  drag to pan, a crosshair price tag, and scoring-play markers.
+- Bugs Claude introduced and the browser checks caught:
+  - Zooming in after hovering crashed the drawer: the hover index pointed past the new window.
+    It is now clamped.
+  - Switching 1M/5M showed the previous resolution's candles under the new label for one frame.
+- Kalshi answered HTTP 429 during repeated test runs. `getJson` now retries twice with a backoff,
+  then returns a 503 with a clear message.
+- The "messy" drawer: the axis now uses round ticks and stays within 0–100¢. A line that barely moved
+  gets a plain-language "quiet line" note. In the new game-window view, HOU −27.5 shows its real
+  story: 7¢ at kickoff, 1¢ by the second quarter.
+- Tests: 54 unit tests (new `tests/chart.test.js`; new cases in `tests/espn.test.js`, `tests/api.test.js`
+  and `tests/candles.test.js`). 16/16 browser checks pass on BAL@HOU and KC@LAR, including 375px
+  and no page errors.
+
