@@ -154,3 +154,17 @@ h1 .logo { margin: 0 2px 4px 0; }
 @media (max-width: 760px) {
   .board { grid-template-columns: 1fr; }
 }
+.props .seg { max-width: 100%; overflow-x: auto; }
+.props .seg button { white-space: nowrap; }
+.loading.small { font-size: 13px; }
+.prop-list { list-style: none; margin: 0; padding: 0; }
+.prop-row { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.prop-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+.prop-line { color: var(--accent); font-size: 13px; white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { font-size: 11px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted);
+  background: linear-gradient(90deg, rgba(79, 209, 165, 0.22) var(--p, 0%), transparent var(--p, 0%)); }
+.chip b { color: var(--text); font-weight: 500; }
+.chip.hit { background: rgba(79, 209, 165, 0.22); color: var(--text); border-color: rgba(79, 209, 165, 0.5); }
+.chip.miss { opacity: 0.45; text-decoration: line-through; background: none; }
+.small-link { font-size: 13px; margin: 8px 0 4px; }

@@ -63,3 +63,24 @@ export function impliedWinSeries(game) {
 export function steamMoves(series, { windowHours = 3, minCents = 4 } = {}) {
   return attempt(() => steam(series, { windowHours, minCents }));
 }
+
+/** A player's priced prop rungs as a cumulative ladder: "225+" at c¢ means P(stat > 224.5) = c/100. */
+export function propLadder(rungs) {
+  return rungs.filter((r) => r.cents !== null && r.cents !== undefined).map((r) => ({ margin: r.strike, p: r.cents / 100 }));
+}
+
+/**
+ * The implied over/under line for a prop: where its ladder crosses 50% (Sai's medianMargin, as for
+ * totals). When no pair of rungs spans 50%, say which side of the ladder the line is on instead.
+ * @returns {{kind:'line', value:number}|{kind:'below'|'above', at:number}|{kind:'none'}}
+ */
+export function propLine(rungs) {
+  const priced = rungs.filter((r) => r.cents !== null && r.cents !== undefined);
+  const ladder = propLadder(rungs);
+  if (!ladder.length) return { kind: 'none' };
+  const median = attempt(() => medianMargin(ladder));
+  if (median.ok && median.value !== null && Number.isFinite(median.value)) return { kind: 'line', value: median.value };
+  if (ladder.every((r) => r.p < 0.5)) return { kind: 'below', at: priced[0].at };
+  if (ladder.every((r) => r.p > 0.5)) return { kind: 'above', at: priced[priced.length - 1].at };
+  return { kind: 'none' };
+}

@@ -9,6 +9,7 @@ import SteamList from './SteamList.jsx';
 import Pending from './Pending.jsx';
 import PriceBoard from './PriceBoard.jsx';
 import Logo from './Logo.jsx';
+import Props from './Props.jsx';
 
 // The game page. Lives in its own file so the chart library (recharts, most of the bundle)
 // is only downloaded when someone opens a game, not on the game list.
@@ -59,8 +60,11 @@ export default function Replay({ game: week }) {
     />
   );
 
+  // Props sit outside the zoomable body so switching zoom doesn't refetch them.
+  const props = <Props event={week.event} />;
   if (zoom === 'game' && fine.status !== 'ok') {
     return (
+      <>
       <div className="replay">
         <Title game={week} />
         <div className="panel-head">{zoomControl}</div>
@@ -75,11 +79,18 @@ export default function Replay({ game: week }) {
           <p className="loading mono">loading minute-by-minute prices…</p>
         )}
       </div>
+      {props}
+      </>
     );
   }
   const game = zoom === 'game' ? fine.data : week;
   // key: switching dataset remounts the body, so the selected step resets cleanly.
-  return <ReplayBody key={zoom === 'game' ? 'game' : 'week'} game={game} zoom={zoom} setZoom={setZoom} zoomControl={zoomControl} />;
+  return (
+    <>
+      <ReplayBody key={zoom === 'game' ? 'game' : 'week'} game={game} zoom={zoom} setZoom={setZoom} zoomControl={zoomControl} />
+      {props}
+    </>
+  );
 }
 
 function Title({ game }) {

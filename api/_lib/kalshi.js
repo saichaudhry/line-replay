@@ -115,7 +115,7 @@ export function teamFromTicker(marketTicker) {
   return last.replace(/\d+$/, '');
 }
 
-async function getJson(path, params = {}, { timeoutMs = 8000, allow404 = false } = {}) {
+export async function getJson(path, params = {}, { timeoutMs = 8000, allow404 = false } = {}) {
   const url = new URL(BASE + path);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
   let res;
