@@ -1,13 +1,14 @@
 // Kalshi public API helpers. GET only, no key, no account access.
 // Drafted by Claude (Opus 5.5) — see prompt_log.md.
 
-import { espnDate, espnFields, espnGame, scoreboard } from './espn.js';
+import { espnDate, espnFields, espnGame, scoreboard, scoringPlays } from './espn.js';
 
 export const BASE = 'https://api.elections.kalshi.com/trade-api/v2';
 const SERIES = { moneyline: 'KXNFLGAME', spread: 'KXNFLSPREAD', total: 'KXNFLTOTAL' };
 const TICKERS_PER_CANDLE_CALL = 20; // 27 worked, 46 failed when tested on 2026-11-29
-const FINE_STEP = 5 * 60; // game-day detail: 1-minute candles sampled every 5 minutes
-const FINE_BEFORE = 2 * 3600; // game-day window starts 2h before estimated kickoff
+const FINE_STEP = 60; // game-day detail: every 1-minute candle (in-game prices move fast)
+const FINE_BEFORE = 2 * 3600; // before kickoff, the game-day window opens 2h early
+const LIVE_LEAD = 10 * 60; // once a game has started (real ESPN kickoff), it opens 10 min before: just the live game
 const FINE_AFTER = 5 * 3600; // ...and ends at most 5h after it
 const HOUR = 3600;
 
@@ -115,15 +116,22 @@ export function teamFromTicker(marketTicker) {
   return last.replace(/\d+$/, '');
 }
 
+const RETRY_429_MS = [400, 1200]; // Kalshi rate-limits bursts (seen 2026-12-03); back off twice, then give up
+
 export async function getJson(path, params = {}, { timeoutMs = 8000, allow404 = false } = {}) {
   const url = new URL(BASE + path);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
   let res;
-  try {
-    res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), headers: { accept: 'application/json' } });
-  } catch (err) {
-    throw new KalshiError(`Kalshi did not respond (${err.name === 'TimeoutError' ? 'timeout' : err.message})`);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), headers: { accept: 'application/json' } });
+    } catch (err) {
+      throw new KalshiError(`Kalshi did not respond (${err.name === 'TimeoutError' ? 'timeout' : err.message})`);
+    }
+    if (res.status !== 429 || attempt >= RETRY_429_MS.length) break;
+    await new Promise((r) => setTimeout(r, RETRY_429_MS[attempt]));
   }
+  if (res.status === 429) throw new KalshiError('Kalshi is rate-limiting requests right now. Wait a few seconds and try again.', 503);
   if (allow404 && res.status === 404) return null;
   if (!res.ok) throw new KalshiError(`Kalshi returned HTTP ${res.status} for ${path}`, res.status === 404 ? 404 : 502);
   return res.json();
@@ -227,8 +235,9 @@ async function candlesFor(tickers, startTs, endTs, periodMinutes = 60) {
 
 /**
  * Everything the game page needs: the three market families and their aligned price history.
- * Default: hourly, up to `days` back. With `detail: 'game'`: 5-minute steps (from 1-minute
- * candles) covering the game itself, 2h before estimated kickoff to 5h after.
+ * Default: hourly, up to `days` back. With `detail: 'game'`: 1-minute steps covering the game:
+ * from 10 min before kickoff once it has started (2h before while it hasn't) to at most 5h after,
+ * plus ESPN's scoring plays with their real times.
  * @param {string} eventTicker any of KXNFLGAME/SPREAD/TOTAL-<suffix>
  * @param {{days?: number, now?: number, detail?: 'week'|'game'}} opts
  */
@@ -253,8 +262,10 @@ export async function loadGame(eventTicker, { days = 7, now = Math.floor(Date.no
   let period = 60;
   if (detail === 'game') {
     if (!kickoff) throw new KalshiError('No kickoff time for this game, so game-day detail is unavailable', 404);
-    startTs = kickoff - FINE_BEFORE;
-    if (now < startTs) throw new KalshiError('Game-day detail starts 2 hours before kickoff', 400);
+    if (now < kickoff - FINE_BEFORE) throw new KalshiError('Game-day detail starts 2 hours before kickoff', 400);
+    // Started games skip the flat pre-game hours so the chart is the game itself. An estimated
+    // kickoff can be off, so those keep the 2h lead rather than risk cutting off the start.
+    startTs = espn && now >= kickoff ? kickoff - LIVE_LEAD : kickoff - FINE_BEFORE;
     fullTimeline = stepTimeline(startTs, Math.min(now, kickoff + FINE_AFTER), FINE_STEP);
     period = 1;
   } else {
@@ -262,7 +273,11 @@ export async function loadGame(eventTicker, { days = 7, now = Math.floor(Date.no
     startTs = Math.max(Number.isFinite(opened) ? opened : now - days * 86400, now - days * 86400);
     fullTimeline = hourlyTimeline(startTs, now);
   }
-  const candles = await candlesFor(markets.map((m) => m.ticker), startTs, fullTimeline.at(-1) ?? now, period);
+  const [candles, plays] = await Promise.all([
+    candlesFor(markets.map((m) => m.ticker), startTs, fullTimeline.at(-1) ?? now, period),
+    // Scoring plays (ESPN, optional) are only drawn on the game-day chart.
+    detail === 'game' && espn && espn.state !== 'pre' ? scoringPlays(espn.id) : [],
+  ]);
 
   // A finished game stops producing candles; without trimming, the replay would run on past the
   // final whistle as a flat line still labelled "live". End it at the last candle instead.
@@ -288,6 +303,7 @@ export async function loadGame(eventTicker, { days = 7, now = Math.floor(Date.no
     detail,
     step: detail === 'game' ? FINE_STEP : HOUR,
     timeline,
+    plays: plays.filter((p) => p.t >= startTs),
     markets: markets.map(({ openTime, ...m }) => ({ ...m, series: alignToTimeline(timeline, candles.get(m.ticker)) })),
   };
 }

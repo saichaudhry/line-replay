@@ -2,7 +2,7 @@
 // Drafted by Claude (see prompt_log.md).
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { listGames, loadGame, trimToLastCandle } from '../api/_lib/kalshi.js';
+import { getJson, listGames, loadGame, trimToLastCandle } from '../api/_lib/kalshi.js';
 import { GET as gamesRoute } from '../api/games.js';
 import { GET as gameRoute } from '../api/game.js';
 
@@ -19,6 +19,14 @@ function fakeKalshi(routes) {
     const hit = routes[key];
     if (hit === undefined || typeof hit === 'number') return new Response('{}', { status: hit ?? 404 });
     return Response.json(typeof hit === 'function' ? hit(new URL(url)) : hit);
+  };
+}
+
+/** Fake 1-minute candles: trades at kickoff+2min (60¢) and kickoff+7min (40¢) for every ticker asked. */
+function minuteCandles(url, kickoff) {
+  const minute = (ts, cents) => ({ end_period_ts: ts, yes_bid: { close_dollars: (cents / 100).toFixed(2) }, yes_ask: { close_dollars: (cents / 100).toFixed(2) } });
+  return {
+    markets: url.searchParams.get('market_tickers').split(',').map((t) => ({ market_ticker: t, candlesticks: [minute(kickoff + 120, 60), minute(kickoff + 420, 40)] })),
   };
 }
 
@@ -94,33 +102,63 @@ test('a finished game ends at its last candle instead of running flat to now', (
   assert.deepEqual(trimToLastCandle(timeline, new Map()), [3600]); // never empty
 });
 
-test('game-day detail: 1-minute candles land on a 5-minute grid around kickoff', async () => {
+test('game-day detail: 1-minute steps; an estimated kickoff keeps the 2h lead', async () => {
   const ev = 'KXNFLGAME-26NOV29BALHOU';
-  const kickoff = Date.parse('2026-11-29T18:00:00Z') / 1000; // Kalshi end time 21:00Z − 3h
-  const minute = (ts, cents) => ({ end_period_ts: ts, yes_bid: { close_dollars: (cents / 100).toFixed(2) }, yes_ask: { close_dollars: (cents / 100).toFixed(2) } });
+  const kickoff = Date.parse('2026-11-29T18:00:00Z') / 1000; // Kalshi end time 21:00Z − 3h (ESPN is down here)
   let asked;
   fakeKalshi({
     [`/events/${ev}`]: { event: { event_ticker: ev, title: 'Baltimore vs Houston', markets: [mlMarket(ev, 'BAL', 'Baltimore'), mlMarket(ev, 'HOU', 'Houston')] } },
     '/markets/candlesticks': (url) => {
       asked = url.searchParams;
-      return {
-        markets: url.searchParams.get('market_tickers').split(',').map((t) => ({
-          market_ticker: t,
-          // trades at 18:02 (60¢) and 18:07 (40¢); nothing else
-          candlesticks: [minute(kickoff + 120, 60), minute(kickoff + 420, 40)],
-        })),
-      };
+      return minuteCandles(url, kickoff);
     },
   });
   const now = kickoff + 600; // 18:10, game in progress
   const game = await loadGame(ev, { now, detail: 'game' });
   assert.equal(asked.get('period_interval'), '1');
-  assert.equal(game.step, 300);
-  assert.equal(game.timeline[0], kickoff - 2 * 3600); // window opens 2h before kickoff
+  assert.equal(game.step, 60);
+  assert.equal(game.timeline[0], kickoff - 2 * 3600); // estimated kickoff: window still opens 2h before
   assert.equal(game.timeline.at(-1), kickoff + 600);
+  assert.deepEqual(game.plays, []); // no ESPN, no scoring plays, no crash
   const hou = game.markets.find((m) => m.team === 'HOU').series;
-  // 18:00 -> no trade yet; 18:05 -> latest at/before is the 18:02 candle; 18:10 -> the 18:07 candle
-  assert.deepEqual(hou.slice(-3), [null, 60, 40]);
+  const at = (ts) => hou[game.timeline.indexOf(ts)];
+  // 18:01 -> no trade yet; 18:02..18:06 -> the 18:02 candle carried forward; 18:07 on -> 40
+  assert.deepEqual([at(kickoff + 60), at(kickoff + 120), at(kickoff + 360), at(kickoff + 420), at(kickoff + 600)], [null, 60, 60, 40, 40]);
 
   await assert.rejects(loadGame(ev, { now: kickoff - 3 * 3600, detail: 'game' }), /starts 2 hours before kickoff/);
+});
+
+test('game-day detail for a started game with ESPN: just the live game, plus scoring plays', async () => {
+  const ev = 'KXNFLGAME-26NOV29BALHOU';
+  const kickoff = Date.parse('2026-11-29T18:00:00Z') / 1000;
+  fakeKalshi({
+    [`/events/${ev}`]: { event: { event_ticker: ev, title: 'Baltimore vs Houston', markets: [mlMarket(ev, 'BAL', 'Baltimore'), mlMarket(ev, 'HOU', 'Houston')] } },
+    '/markets/candlesticks': (url) => minuteCandles(url, kickoff),
+    '/apis/site/v2/sports/football/nfl/scoreboard': {
+      events: [{ id: '401', date: '2026-11-29T18:00Z', status: { type: { state: 'in', completed: false } }, competitions: [{ competitors: [
+        { homeAway: 'home', team: { abbreviation: 'HOU' }, score: '3' },
+        { homeAway: 'away', team: { abbreviation: 'BAL' }, score: '0' },
+      ] }] }],
+    },
+    '/apis/site/v2/sports/football/nfl/summary': (url) => {
+      assert.equal(url.searchParams.get('event'), '401');
+      return {
+        scoringPlays: [{ id: 'p1', type: { abbreviation: 'FG' }, team: { abbreviation: 'HOU' }, awayScore: 0, homeScore: 3, period: { number: 1 }, clock: { displayValue: '11:30' }, text: 'FG' }],
+        drives: { previous: [{ plays: [{ id: 'p1', wallclock: '2026-11-29T18:06:30Z' }] }] },
+      };
+    },
+  });
+  const game = await loadGame(ev, { now: kickoff + 600, detail: 'game' });
+  assert.equal(game.timeline[0], kickoff - 600); // real kickoff: opens 10 min before, no flat pre-game hours
+  assert.equal(game.plays.length, 1);
+  assert.deepEqual([game.plays[0].team, game.plays[0].kind, game.plays[0].t], ['HOU', 'FG', kickoff + 390]);
+});
+
+test('a Kalshi 429 is retried, and a persistent one becomes a clear 503', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => (++calls < 2 ? new Response('{}', { status: 429 }) : Response.json({ ok: 1 }));
+  assert.deepEqual(await getJson('/x'), { ok: 1 }); // one retry, then success
+  assert.equal(calls, 2);
+  globalThis.fetch = async () => new Response('{}', { status: 429 });
+  await assert.rejects(getJson('/x'), (err) => err.status === 503 && /rate-limiting/.test(err.message));
 });
