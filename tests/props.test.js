@@ -76,3 +76,20 @@ test('loadProps leaves out categories Kalshi has no event for; bad tickers are a
   const res = await propsRoute(new Request('http://x/api/props?event=nope'));
   assert.equal(res.status, 400);
 });
+
+test('mid-game: rungs already paid out do not make the player look settled while others trade', () => {
+  const ev = 'KXNFLPASSYDS-26DEC03KCLAR';
+  const [p] = parsePropEvent(
+    {
+      markets: [
+        mk(`${ev}-LARMSTAFFORD9-150`, 'Matthew Stafford: 150+', 149.5, { status: 'finalized', result: 'yes' }),
+        mk(`${ev}-LARMSTAFFORD9-200`, 'Matthew Stafford: 200+', 199.5, { bid: '0.6000', ask: '0.6200' }),
+        mk(`${ev}-LARMSTAFFORD9-250`, 'Matthew Stafford: 250+', 249.5, { bid: '0.3000', ask: '0.3200' }),
+      ],
+    },
+    ['KC', 'LAR'],
+  );
+  assert.equal(p.outcome, null);
+  assert.equal(p.rungs[0].result, 'yes');
+  assert.equal(propLine(p.rungs).kind, 'line'); // the line comes from the rungs still trading
+});

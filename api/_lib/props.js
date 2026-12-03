@@ -65,13 +65,16 @@ export function parsePropEvent(event, teams) {
     p.rungs.push({
       strike: m.floor_strike,
       at: Math.ceil(m.floor_strike),
+      open: m.status === 'active',
       cents: m.status === 'active' ? propCents(m) : null,
       result: m.result === 'yes' || m.result === 'no' ? m.result : null,
     });
   }
   const players = [...byPlayer.values()].map((p) => {
     p.rungs.sort((a, b) => a.strike - b.strike);
-    return { ...p, volume: Math.round(p.volume), outcome: settledRange(p.rungs) };
+    // Mid-game, Kalshi can resolve rungs that are already reached while the rest keep trading.
+    // Only call it a final outcome once no rung is still open.
+    return { ...p, volume: Math.round(p.volume), outcome: p.rungs.some((r) => r.open) ? null : settledRange(p.rungs) };
   });
   return players.sort((a, b) => b.volume - a.volume);
 }

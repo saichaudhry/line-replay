@@ -160,7 +160,7 @@ into `groundwork/`, and scaffolded the app.
     price, so a last price now only counts if the market has volume.
   - Many players' ladders never cross 50% (e.g. a receiver whose lowest rung is 45¢). The panel shows
     "line < 10" for these instead of a blank.
-- Tests: 41 unit tests, including new `tests/format.test.js` and `tests/props.test.js`. Browser checks
+- Tests: 42 unit tests, including new `tests/format.test.js` and `tests/props.test.js` (one covers a live game where some rungs have already paid out). Browser checks
   pass on an upcoming game (KC@LAR) and a finished game (BAL@HOU), at 1280px and at 375px with no
   horizontal scroll.
 
