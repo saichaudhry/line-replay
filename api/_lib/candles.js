@@ -2,11 +2,22 @@
 
 import { dollarsToCents, getJson, KalshiError } from './kalshi.js';
 
+// span = default window ending at `end`; maxSpan = longest window a `start` may ask for.
 export const RESOLUTIONS = {
-  '1m': { period: 1, step: 60, span: 3 * 3600 }, // last 3 hours, 1-minute candles
-  '5m': { period: 1, step: 300, span: 12 * 3600 }, // last 12 hours, 1-minute candles merged into 5
-  '1h': { period: 60, step: 3600, span: 7 * 86400 }, // last 7 days, hourly candles
+  '1m': { period: 1, step: 60, span: 3 * 3600, maxSpan: 6 * 3600 }, // 1-minute candles
+  '5m': { period: 1, step: 300, span: 12 * 3600, maxSpan: 12 * 3600 }, // 1-minute candles merged into 5
+  '1h': { period: 60, step: 3600, span: 7 * 86400, maxSpan: 7 * 86400 }, // hourly candles, always the last 7 days
 };
+
+/**
+ * [startTs, endTs] for a request. `end` defaults to now (and never passes it). `start` (1m/5m only)
+ * pins the window to a game, e.g. kickoff → final, capped at maxSpan; otherwise the last `span`.
+ */
+export function candleWindow(r, { start, end, now }) {
+  const endTs = Math.min(now, Number.isFinite(end) && end > 0 ? end : now);
+  const pinned = r.period === 1 && Number.isFinite(start) && start > 0 && start < endTs;
+  return [pinned ? Math.max(start, endTs - r.maxSpan) : endTs - r.span, endTs];
+}
 
 /**
  * One Kalshi candle -> {t, o, h, l, c, v} in cents. Uses traded prices when the period had trades;
@@ -45,18 +56,18 @@ const TICKER = /^KXNFL[A-Z0-9]+-[A-Z0-9]+(-[A-Z0-9.]+)+$/;
 
 /**
  * @param {string} ticker  any NFL market ticker (game, spread, total or player prop)
- * @param {{res?: string, end?: number, now?: number}} opts  end = last timestamp to show (unix s)
+ * @param {{res?: string, start?: number, end?: number, now?: number}} opts  unix seconds; see candleWindow
  */
-export async function loadCandles(ticker, { res = '1h', end, now = Math.floor(Date.now() / 1000) } = {}) {
+export async function loadCandles(ticker, { res = '1h', start, end, now = Math.floor(Date.now() / 1000) } = {}) {
   const t = String(ticker || '').toUpperCase();
   if (!TICKER.test(t)) throw new KalshiError(`Not an NFL market ticker: ${ticker}`, 400);
   const r = RESOLUTIONS[res];
   if (!r) throw new KalshiError(`Unknown resolution: ${res}`, 400);
-  const endTs = Math.min(now, Number.isFinite(end) && end > 0 ? end : now);
+  const [startTs, endTs] = candleWindow(r, { start, end, now });
 
   const [info, data] = await Promise.all([
     getJson(`/markets/${t}`, {}, { allow404: true }),
-    getJson('/markets/candlesticks', { market_tickers: t, start_ts: endTs - r.span, end_ts: endTs, period_interval: r.period }, { timeoutMs: 12000 }),
+    getJson('/markets/candlesticks', { market_tickers: t, start_ts: startTs, end_ts: endTs, period_interval: r.period }, { timeoutMs: 12000 }),
   ]);
   if (!info?.market) throw new KalshiError(`No Kalshi market ${t}`, 404);
   const m = info.market;
@@ -65,6 +76,8 @@ export async function loadCandles(ticker, { res = '1h', end, now = Math.floor(Da
     ticker: t,
     title: m.yes_sub_title || m.title,
     res,
+    start: startTs,
+    end: endTs,
     status: m.status,
     result: m.result || null,
     bid: dollarsToCents(m.yes_bid_dollars),

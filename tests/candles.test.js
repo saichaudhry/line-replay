@@ -1,7 +1,7 @@
 // Tests for single-market OHLC candles (drafted by Claude, see prompt_log.md). No network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toOhlc, mergeCandles } from '../api/_lib/candles.js';
+import { toOhlc, mergeCandles, candleWindow, RESOLUTIONS } from '../api/_lib/candles.js';
 import { GET as candlesRoute } from '../api/candles.js';
 
 test('traded periods use trade OHLC; quiet periods are flat at the bid/ask midpoint', () => {
@@ -21,4 +21,12 @@ test('1-minute candles merge into 5-minute buckets labelled by bucket end', () =
 test('bad tickers and resolutions are 400s, not Kalshi calls', async () => {
   assert.equal((await candlesRoute(new Request('http://x/api/candles?ticker=../etc'))).status, 400);
   assert.equal((await candlesRoute(new Request('http://x/api/candles?ticker=KXNFLGAME-26DEC03KCLAR-KC&res=2d'))).status, 400);
+});
+
+test('a start time pins 1m/5m candles to the game; 1h always shows the last week', () => {
+  const now = 1_000_000;
+  assert.deepEqual(candleWindow(RESOLUTIONS['5m'], { start: now - 4 * 3600, end: now - 600, now }), [now - 4 * 3600, now - 600]);
+  assert.deepEqual(candleWindow(RESOLUTIONS['1m'], { start: now - 9 * 3600, now }), [now - 6 * 3600, now]); // capped at 6h
+  assert.deepEqual(candleWindow(RESOLUTIONS['1m'], { now }), [now - 3 * 3600, now]); // no start: last 3h
+  assert.deepEqual(candleWindow(RESOLUTIONS['1h'], { start: now - 3600, end: now + 99, now }), [now - 7 * 86400, now]); // never past now
 });

@@ -203,7 +203,41 @@ button.chip:hover, button.chip:focus-visible { border-color: var(--accent); outl
 .candles .ohlc { font-size: 12px; margin: 8px 0 4px; min-height: 18px; }
 .candles .up line, .candles .up rect { stroke: var(--up); fill: var(--up); }
 .candles .down line, .candles .down rect { stroke: var(--down); fill: var(--down); }
-.candles rect.vol { opacity: 0.3; stroke: none; }
+.candles .up rect.body.hollow { fill: var(--panel); stroke-width: 1.2; }
+.candles rect.vol { opacity: 0.28; stroke: none; }
+.candles svg.pannable { cursor: grab; }
+.candles svg.pannable:active { cursor: grabbing; }
+.candles .mark line { stroke-dasharray: 3 3; stroke-width: 1; }
+.candles .mark text { font: 600 9px var(--mono); }
+.candles .mark.home line { stroke: var(--accent); } .candles .mark.home text { fill: var(--accent); }
+.candles .mark.away line { stroke: var(--away); } .candles .mark.away text { fill: var(--away); }
+.candles .cross-tag { fill: var(--text); }
+.candles .cross-text { fill: var(--bg); font: 600 10px var(--mono); }
+.candle-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
+.candle-bar .ohlc { margin: 0; }
+.candles .ohlc b { font-weight: 600; }
+.candles .chg.up { color: var(--up); } .candles .chg.down { color: var(--down); }
+.zoom { display: flex; gap: 4px; }
+.zoom button { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; min-width: 30px; height: 26px; font-size: 13px; color: var(--text); }
+.zoom button:hover:not(:disabled) { border-color: var(--accent); }
+.zoom button:disabled { opacity: 0.35; cursor: default; }
+.candle-count { margin: 4px 0 0; font-size: 11px; }
+
+/* win chart + scoring plays (added 2026-12-03) */
+.win-legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 0 0 4px; font-size: 12px; }
+.home { color: var(--accent); }
+.away { color: var(--away); }
+.win-tip { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.6; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); }
+.plays { margin-top: 10px; }
+.play-strip { list-style: none; margin: 0; padding: 0 0 4px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; }
+.play-chip { display: grid; grid-template-columns: auto auto; gap: 0 10px; align-items: center; text-align: left; background: var(--bg); border: 1px solid var(--line); border-left: 3px solid var(--away); border-radius: 8px; padding: 6px 10px; font-size: 12px; white-space: nowrap; }
+.play-chip.home { border-left-color: var(--accent); }
+.play-chip.on { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn) inset; }
+.play-chip:hover, .play-chip:focus-visible { border-color: var(--text); outline: none; }
+.play-what { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.play-what em { font-style: normal; }
+.swing.up { color: var(--up); } .swing.down { color: var(--down); }
+.score-now { font-weight: 700; font-size: 14px; color: var(--text); }
 .candles .grid { stroke: var(--line); }
 .candles .axis { fill: var(--muted); font: 10px var(--mono); }
 .candles .last { stroke: var(--accent); stroke-dasharray: 3 3; }
@@ -214,3 +248,4 @@ button.chip:hover, button.chip:focus-visible { border-color: var(--accent); outl
   .drawer { top: auto; height: 85vh; width: 100vw; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; }
   .line-btn { padding: 7px 8px; font-size: 12px; }
 }
+.quiet { margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 6px; background: rgba(255, 181, 71, 0.06); }
