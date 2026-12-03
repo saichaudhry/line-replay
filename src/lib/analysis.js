@@ -84,3 +84,34 @@ export function propLine(rungs) {
   if (ladder.every((r) => r.p > 0.5)) return { kind: 'above', at: priced[priced.length - 1].at };
   return { kind: 'none' };
 }
+
+// ---- Scoring plays (ESPN) on the game-day timeline. Drafted by Claude (see prompt_log.md). ----
+
+/** First timeline index at or after unix time t (the step whose candle contains t), clamped. */
+export function idxAt(timeline, t) {
+  const i = timeline.findIndex((ts) => ts >= t);
+  return i === -1 ? timeline.length - 1 : i;
+}
+
+/** Score at unix time t: the latest scoring play at or before it, or null before the first score. */
+export function scoreAt(plays, t) {
+  let last = null;
+  for (const p of plays || []) if (p.t <= t) last = p;
+  return last;
+}
+
+/**
+ * How the market reacted to each score: the price `before` steps ahead of the play's candle vs
+ * `after` steps later (defaults: 2 min before, 3 min after, on 1-minute steps). ESPN's wallclock
+ * is when the play was logged, often a minute after the market already moved, hence 2 before.
+ * Prices are whatever `series` holds (home cents).
+ * @returns {{play, i:number, before:number|null, after:number|null, change:number|null}[]}
+ */
+export function playSwings(plays, timeline, series, after = 3, beforeSteps = 2) {
+  return (plays || []).map((play) => {
+    const i = idxAt(timeline, play.t);
+    const before = series[Math.max(0, i - beforeSteps)] ?? null;
+    const later = series[Math.min(series.length - 1, i + after)] ?? null;
+    return { play, i, before, after: later, change: before === null || later === null ? null : later - before };
+  });
+}

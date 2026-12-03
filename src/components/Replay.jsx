@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchGame } from '../api.js';
-import { analyzeHour, analyzeTotals, homeMoneyline, impliedWinSeries, steamMoves } from '../lib/analysis.js';
+import { analyzeHour, analyzeTotals, homeMoneyline, impliedWinSeries, scoreAt, steamMoves } from '../lib/analysis.js';
 import { fmtPct, fmtSigned } from '../lib/format.js';
 import Scrubber from './Scrubber.jsx';
 import WinChart from './WinChart.jsx';
@@ -12,6 +12,7 @@ import Logo from './Logo.jsx';
 import Props from './Props.jsx';
 import MainLines from './MainLines.jsx';
 import MarketDrawer from './MarketDrawer.jsx';
+import ScoringPlays from './ScoringPlays.jsx';
 
 // The game page. Lives in its own file so the chart library (recharts, most of the bundle)
 // is only downloaded when someone opens a game, not on the game list.
@@ -26,12 +27,13 @@ export function zoomWindow(timeline, zoom) {
   return [0, last];
 }
 
-// Steam settings per resolution: hourly data looks for 4¢ in 3 hours; 5-minute game-day data
-// looks for 8¢ in 30 minutes (6 steps), since in-game prices move much faster.
-const STEAM = {
-  week: { windowHours: 3, minCents: 4, label: '4¢+ within 3h' },
-  game: { windowHours: 6, minCents: 8, label: '8¢+ within 30 min' },
-};
+// Steam settings per resolution: hourly data looks for 4¢ in 3 hours; game-day data looks for
+// 10¢ in 30 minutes, since in-game prices move much faster (at 8¢, minute data flagged nearly the
+// whole game). Sai's steam() counts its window in timeline STEPS, so 30 min / step (1 min -> 30).
+function steamConfig(game) {
+  if (game.detail !== 'game') return { windowHours: 3, minCents: 4, label: '4¢+ within 3h' };
+  return { windowHours: Math.round(1800 / (game.step || 60)), minCents: 10, label: '10¢+ within 30 min' };
+}
 
 const ZOOMS = [
   ['week', 'Week'],
@@ -41,7 +43,9 @@ const ZOOMS = [
 
 export default function Replay({ game: week }) {
   const gameDayReady = Boolean(week.kickoff && Date.now() / 1000 >= week.kickoff - GAME_DAY_LEAD);
-  const [zoom, setZoom] = useState(week.final && gameDayReady ? 'game' : 'week');
+  // Finished and in-progress games open on the game itself; upcoming games on the week.
+  const started = Boolean(week.kickoff && Date.now() / 1000 >= week.kickoff);
+  const [zoom, setZoom] = useState((week.final || (started && week.state === 'in')) && gameDayReady ? 'game' : 'week');
   const [fine, setFine] = useState({ status: 'idle' });
 
   // Game day = a separate, finer dataset (5-minute steps). Fetched once, on first use.
@@ -65,12 +69,19 @@ export default function Replay({ game: week }) {
   // Market detail drawer: any clicked line. Its chart ends at the game's end for finished games.
   const [market, setMarket] = useState(null);
   const closeMarket = useCallback(() => setMarket(null), []);
-  const end = week.kickoff ? Math.min(Date.now() / 1000, week.kickoff + 5 * HOUR) : undefined;
+  // Started games pin the drawer's 1M/5M candles to the game: 10 min before kickoff to the final
+  // (finished) or now (live, so no end). Rounded and memoized so the request URL is stable and cacheable.
+  const range = useMemo(() => {
+    if (!started) return {};
+    const start = Math.floor((week.kickoff - 600) / 60) * 60;
+    return week.final ? { start, end: week.kickoff + 5 * HOUR } : { start };
+  }, [started, week.kickoff, week.final]);
+  const plays = fine.status === 'ok' ? fine.data.plays || [] : [];
   // Props sit outside the zoomable body so switching zoom doesn't refetch them.
   const props = (
     <>
       <Props event={week.event} onOpen={setMarket} />
-      {market && <MarketDrawer key={market.ticker} market={market} end={end} onClose={closeMarket} />}
+      {market && <MarketDrawer key={market.ticker} market={market} range={range} plays={plays} home={week.home} onClose={closeMarket} />}
     </>
   );
   if (zoom === 'game' && fine.status !== 'ok') {
@@ -130,11 +141,13 @@ function Title({ game }) {
 
 function ReplayBody({ game, zoom, setZoom, zoomControl, onOpen }) {
   const last = game.timeline.length - 1;
-  const [idx, setIdx] = useState(last);
+  // A finished game's last minute is all settled prices (99¢/1¢), so its game day opens at kickoff:
+  // the whole game is on the chart and Play runs it from the start. Everything else opens on "now".
+  const [idx, setIdx] = useState(() => (game.detail === 'game' && game.final && game.kickoff ? Math.max(0, game.timeline.findIndex((t) => t >= game.kickoff)) : last));
   const [playing, setPlaying] = useState(false);
   const [dist, setDist] = useState('margin');
   const [from, to] = zoomWindow(game.timeline, zoom);
-  const steamCfg = STEAM[game.detail === 'game' ? 'game' : 'week'];
+  const steamCfg = useMemo(() => steamConfig(game), [game]);
 
   const ml = homeMoneyline(game);
   const hasSpreads = game.markets.some((m) => m.type === 'spread');
@@ -192,6 +205,11 @@ function ReplayBody({ game, zoom, setZoom, zoomControl, onOpen }) {
   const spreadNow = hour?.median?.ok ? hour.median.value : null;
   const totalNow = totals?.median?.ok ? totals.median.value : null;
   const signed = (x) => (x > 0 ? `+${x}` : `${x}`);
+  // Game day: the score at the selected minute, from ESPN's scoring plays.
+  const plays = game.plays || [];
+  const tNow = game.timeline[idx];
+  const sc = plays.length && tNow >= game.kickoff ? scoreAt(plays, tNow) : null;
+  const scoreLine = plays.length && tNow >= game.kickoff ? `${game.away} ${sc ? sc.away : 0} – ${sc ? sc.home : 0} ${game.home}` : null;
   // What actually happened (finished games with an ESPN score), drawn on the histograms.
   const done = game.score?.completed && game.score.home !== null && game.score.away !== null;
   const actualMargin = done ? game.score.home - game.score.away : null;
@@ -201,7 +219,7 @@ function ReplayBody({ game, zoom, setZoom, zoomControl, onOpen }) {
     <div className="replay">
       <Title game={game} />
 
-      <Scrubber timeline={game.timeline} idx={idx} setIdx={setIdx} playing={playing} setPlaying={setPlaying} kickoff={game.kickoff} kickoffExact={game.kickoffSource === 'espn'} final={game.final} from={from} to={to} />
+      <Scrubber timeline={game.timeline} idx={idx} setIdx={setIdx} playing={playing} setPlaying={setPlaying} kickoff={game.kickoff} kickoffExact={game.kickoffSource === 'espn'} final={game.final} from={from} to={to} score={scoreLine} />
 
       <MainLines game={game} idx={idx} onOpen={onOpen} />
 
@@ -216,11 +234,16 @@ function ReplayBody({ game, zoom, setZoom, zoomControl, onOpen }) {
       <section className="panel">
         <div className="panel-head">
           <h2>
-            Win probability <small>solid = moneyline · dashed = implied by spread ladder · shaded = steam · click to jump</small>
+            Win probability{' '}
+            <small>
+              {game.detail === 'game' ? 'minute by minute, kickoff to final · ' : ''}solid = moneyline · dashed = implied by spread ladder · shaded = steam · click to jump
+              {plays.length ? ' · dots = scoring plays' : ''}
+            </small>
           </h2>
           {zoomControl}
         </div>
-        <WinChart game={game} ml={ml} implied={implied?.ok ? implied.value : null} moves={moves?.ok ? moves.value : null} idx={idx} setIdx={setIdx} from={from} to={to} />
+        <WinChart game={game} ml={ml} implied={implied?.ok ? implied.value : null} moves={moves?.ok ? moves.value : null} idx={idx} setIdx={setIdx} from={from} to={to} plays={plays} />
+        {ml && plays.length > 0 && <ScoringPlays game={game} series={ml.series} idx={idx} setIdx={(i) => (setPlaying(false), setIdx(i))} />}
         {implied && !implied.ok && <Pending error={implied.error} />}
       </section>
 

@@ -1,7 +1,8 @@
 // ESPN scoreboard parsing and the Kalshi<->ESPN join (drafted by Claude, see prompt_log.md).
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { espnDate, parseScoreboard, kalshiCode } from '../api/_lib/espn.js';
+import { espnDate, parseScoreboard, parseScoringPlays, kalshiCode } from '../api/_lib/espn.js';
+import { idxAt, playSwings, scoreAt } from '../src/lib/analysis.js';
 import { listGames } from '../api/_lib/kalshi.js';
 
 const realFetch = globalThis.fetch;
@@ -76,4 +77,33 @@ test('ESPN outage: games still load, with estimated kickoff and no scores', asyn
   assert.equal(g.kickoffSource, 'estimate');
   assert.equal(g.score, null);
   assert.equal(g.kickoff, '2026-11-17T01:15:00.000Z'); // Kalshi end time − 3h
+});
+
+test('scoring plays get their real time by joining scoringPlays to drive plays on id', () => {
+  const summary = {
+    scoringPlays: [
+      { id: '9', type: { abbreviation: 'TD' }, team: { abbreviation: 'HOU' }, awayScore: 23, homeScore: 23, period: { number: 4 }, clock: { displayValue: '3:00' }, text: 'TD' },
+      { id: '2', type: { abbreviation: 'FG' }, team: { abbreviation: 'WSH' }, awayScore: 3, homeScore: 0, period: { number: 1 }, clock: { displayValue: '11:30' }, text: 'FG' },
+      { id: '5', type: { abbreviation: 'FG' }, team: { abbreviation: 'HOU' }, awayScore: 3, homeScore: 3, period: { number: 2 }, clock: { displayValue: '1:00' }, text: 'no wallclock' },
+    ],
+    drives: { previous: [{ plays: [{ id: '2', wallclock: '2026-11-29T18:08:15Z' }, { id: '5' }] }], current: { plays: [{ id: '9', wallclock: '2026-11-29T20:46:40Z' }] } },
+  };
+  const plays = parseScoringPlays(summary);
+  assert.equal(plays.length, 2); // the play with no wallclock can't be placed on a timeline
+  assert.deepEqual(plays.map((p) => [p.team, p.kind, p.away, p.home]), [['WAS', 'FG', 3, 0], ['HOU', 'TD', 23, 23]]); // oldest first, Kalshi codes
+  assert.equal(plays[0].t, Date.parse('2026-11-29T18:08:15Z') / 1000);
+  assert.deepEqual(parseScoringPlays(null), []);
+});
+
+test('score at a moment and the market reaction to each score', () => {
+  const plays = [{ t: 130, away: 0, home: 3 }, { t: 400, away: 7, home: 3 }];
+  assert.equal(scoreAt(plays, 100), null);
+  assert.equal(scoreAt(plays, 130).home, 3);
+  assert.equal(scoreAt(plays, 999).away, 7);
+  const timeline = [60, 120, 180, 240, 300, 360, 420, 480, 540];
+  const series = [50, 52, 58, 60, 61, 61, 45, 40, 41];
+  const [fg, td] = playSwings(plays, timeline, series);
+  assert.equal(idxAt(timeline, 130), 2); // the 1-minute candle ending at 180 contains t=130
+  assert.deepEqual([fg.before, fg.after, fg.change], [50, 61, 11]); // 2 min before vs 3 min after
+  assert.deepEqual([td.i, td.before, td.change], [6, 61, 41 - 61]);
 });
