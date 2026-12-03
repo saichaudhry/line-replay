@@ -168,3 +168,49 @@ h1 .logo { margin: 0 2px 4px 0; }
 .chip.hit { background: rgba(79, 209, 165, 0.22); color: var(--text); border-color: rgba(79, 209, 165, 0.5); }
 .chip.miss { opacity: 0.45; text-decoration: line-through; background: none; }
 .small-link { font-size: 13px; margin: 8px 0 4px; }
+
+/* Interactive lines + market drawer (added 2026-12-02) */
+button.chip { font: 11px var(--mono); cursor: pointer; }
+button.chip:hover, button.chip:focus-visible { border-color: var(--accent); outline: none; }
+.board-col tr.clickable { cursor: pointer; }
+.board-col tr.clickable:hover td, .board-col tr.clickable:focus-visible td { background: rgba(255, 255, 255, 0.05); outline: none; }
+.lines { display: grid; grid-template-columns: 40px 1fr 1fr; gap: 6px; align-items: center; margin: 14px 0 0; }
+.lines-k { color: var(--muted); font-size: 12px; }
+.lines-none { grid-column: span 2; color: var(--muted); font-size: 12px; }
+.line-btn { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 6px; border: 1px solid transparent; font-size: 13px; min-width: 0; }
+.line-btn.a { background: rgba(79, 140, 255, 0.16); }
+.line-btn.b { background: rgba(160, 110, 255, 0.16); }
+.line-btn:hover, .line-btn:focus-visible { border-color: var(--accent); outline: none; }
+.line-btn b { font-weight: 600; }
+.line-label { display: inline-flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); box-sizing: border-box; z-index: 20; background: var(--panel); border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgba(0, 0, 0, 0.45); padding: 16px; overflow-y: auto; }
+.drawer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.drawer-head h3 { margin: 2px 0 10px; font-size: 18px; }
+.drawer .close { background: none; border: 1px solid var(--line); border-radius: 6px; width: 32px; height: 32px; font-size: 18px; color: var(--muted); }
+.drawer .close:hover { color: var(--text); border-color: var(--accent); }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.side { border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.side.a { background: rgba(79, 140, 255, 0.16); }
+.side.b { background: rgba(160, 110, 255, 0.16); }
+.side-label { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side strong { font-size: 22px; }
+.side small { color: var(--muted); font-size: 11px; }
+.settled { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.drawer .panel-head { margin-top: 14px; align-items: center; }
+.candles svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.candles .ohlc { font-size: 12px; margin: 8px 0 4px; min-height: 18px; }
+.candles .up line, .candles .up rect { stroke: var(--up); fill: var(--up); }
+.candles .down line, .candles .down rect { stroke: var(--down); fill: var(--down); }
+.candles rect.vol { opacity: 0.3; stroke: none; }
+.candles .grid { stroke: var(--line); }
+.candles .axis { fill: var(--muted); font: 10px var(--mono); }
+.candles .last { stroke: var(--accent); stroke-dasharray: 3 3; }
+.candles .tag { fill: var(--accent); }
+.candles .tag-text { fill: var(--bg); font: 600 10px var(--mono); }
+.candles .cross line { stroke: var(--muted); stroke-dasharray: 2 3; }
+@media (max-width: 760px) {
+  .drawer { top: auto; height: 85vh; width: 100vw; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; }
+  .line-btn { padding: 7px 8px; font-size: 12px; }
+}

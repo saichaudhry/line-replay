@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchGame } from '../api.js';
 import { analyzeHour, analyzeTotals, homeMoneyline, impliedWinSeries, steamMoves } from '../lib/analysis.js';
 import { fmtPct, fmtSigned } from '../lib/format.js';
@@ -10,6 +10,8 @@ import Pending from './Pending.jsx';
 import PriceBoard from './PriceBoard.jsx';
 import Logo from './Logo.jsx';
 import Props from './Props.jsx';
+import MainLines from './MainLines.jsx';
+import MarketDrawer from './MarketDrawer.jsx';
 
 // The game page. Lives in its own file so the chart library (recharts, most of the bundle)
 // is only downloaded when someone opens a game, not on the game list.
@@ -60,8 +62,17 @@ export default function Replay({ game: week }) {
     />
   );
 
+  // Market detail drawer: any clicked line. Its chart ends at the game's end for finished games.
+  const [market, setMarket] = useState(null);
+  const closeMarket = useCallback(() => setMarket(null), []);
+  const end = week.kickoff ? Math.min(Date.now() / 1000, week.kickoff + 5 * HOUR) : undefined;
   // Props sit outside the zoomable body so switching zoom doesn't refetch them.
-  const props = <Props event={week.event} />;
+  const props = (
+    <>
+      <Props event={week.event} onOpen={setMarket} />
+      {market && <MarketDrawer key={market.ticker} market={market} end={end} onClose={closeMarket} />}
+    </>
+  );
   if (zoom === 'game' && fine.status !== 'ok') {
     return (
       <>
@@ -87,7 +98,7 @@ export default function Replay({ game: week }) {
   // key: switching dataset remounts the body, so the selected step resets cleanly.
   return (
     <>
-      <ReplayBody key={zoom === 'game' ? 'game' : 'week'} game={game} zoom={zoom} setZoom={setZoom} zoomControl={zoomControl} />
+      <ReplayBody key={zoom === 'game' ? 'game' : 'week'} game={game} zoom={zoom} setZoom={setZoom} zoomControl={zoomControl} onOpen={setMarket} />
       {props}
     </>
   );
@@ -117,7 +128,7 @@ function Title({ game }) {
   );
 }
 
-function ReplayBody({ game, zoom, setZoom, zoomControl }) {
+function ReplayBody({ game, zoom, setZoom, zoomControl, onOpen }) {
   const last = game.timeline.length - 1;
   const [idx, setIdx] = useState(last);
   const [playing, setPlaying] = useState(false);
@@ -191,6 +202,8 @@ function ReplayBody({ game, zoom, setZoom, zoomControl }) {
       <Title game={game} />
 
       <Scrubber timeline={game.timeline} idx={idx} setIdx={setIdx} playing={playing} setPlaying={setPlaying} kickoff={game.kickoff} kickoffExact={game.kickoffSource === 'espn'} final={game.final} from={from} to={to} />
+
+      <MainLines game={game} idx={idx} onOpen={onOpen} />
 
       <div className="stats">
         <Stat label={`${game.home} moneyline`} value={fmtPct(mlNow, 1)} />
@@ -272,9 +285,9 @@ function ReplayBody({ game, zoom, setZoom, zoomControl }) {
 
       <section className="panel">
         <h2>
-          Prices <small>every Kalshi line at this {game.detail === 'game' ? 'moment' : 'hour'}, in cents and American odds · highlighted = closest to 50¢</small>
+          Prices <small>every Kalshi line at this {game.detail === 'game' ? 'moment' : 'hour'}, in cents and American odds · highlighted = closest to 50¢ · click any line for its candles</small>
         </h2>
-        <PriceBoard game={game} idx={idx} />
+        <PriceBoard game={game} idx={idx} onOpen={onOpen} />
       </section>
     </div>
   );

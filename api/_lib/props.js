@@ -65,6 +65,7 @@ export function parsePropEvent(event, teams) {
     p.rungs.push({
       strike: m.floor_strike,
       at: Math.ceil(m.floor_strike),
+      ticker: m.ticker,
       open: m.status === 'active',
       cents: m.status === 'active' ? propCents(m) : null,
       result: m.result === 'yes' || m.result === 'no' ? m.result : null,

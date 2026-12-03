@@ -11,7 +11,7 @@ import Logo from './Logo.jsx';
 
 const SHOW = 8;
 
-export default function Props({ event }) {
+export default function Props({ event, onOpen }) {
   const [state, setState] = useState({ status: 'loading' });
   const [cat, setCat] = useState(null);
   const [all, setAll] = useState(false);
@@ -43,8 +43,8 @@ export default function Props({ event }) {
           Player props{' '}
           <small>
             {settled
-              ? 'settled: green = that threshold paid out · range = where the real stat landed'
-              : 'current Kalshi quotes (not replayed) · line = where the ladder crosses 50% · bar = P(at least X)'}
+              ? 'settled: green = that threshold paid out · range = where the real stat landed · click a threshold for its candles'
+              : 'current Kalshi quotes (not replayed) · line = where the ladder crosses 50% · bar = P(at least X) · click a threshold for its candles'}
           </small>
         </h2>
         {cats.length > 0 && (
@@ -61,7 +61,7 @@ export default function Props({ event }) {
         <>
           <ul className="prop-list">
             {players.map((p) => (
-              <PlayerRow key={p.id} player={p} unit={current.unit} />
+              <PlayerRow key={p.id} player={p} unit={current.unit} onOpen={onOpen} />
             ))}
           </ul>
           {current.players.length > SHOW && (
@@ -75,7 +75,7 @@ export default function Props({ event }) {
   );
 }
 
-function PlayerRow({ player, unit }) {
+function PlayerRow({ player, unit, onOpen }) {
   return (
     <li className="prop-row">
       <div className="prop-head">
@@ -87,7 +87,7 @@ function PlayerRow({ player, unit }) {
       </div>
       <div className="chips">
         {player.rungs.map((r) => (
-          <Chip key={r.strike} rung={r} unit={unit} />
+          <Chip key={r.strike} rung={r} unit={unit} onClick={onOpen && r.ticker ? () => onOpen({ ticker: r.ticker, yes: `${player.name} ${r.at}+ ${unit}`, no: `${player.name} under ${r.at} ${unit}` }) : undefined} />
         ))}
       </div>
     </li>
@@ -113,19 +113,19 @@ function headline(player, unit) {
   return '–';
 }
 
-function Chip({ rung, unit }) {
+function Chip({ rung, unit, onClick }) {
   const label = `${rung.at}+`;
   if (rung.result) {
     return (
-      <span className={`chip mono ${rung.result === 'yes' ? 'hit' : 'miss'}`} title={`${label} ${unit}: ${rung.result === 'yes' ? 'paid out' : 'did not pay'}`}>
+      <button className={`chip mono ${rung.result === 'yes' ? 'hit' : 'miss'}`} onClick={onClick} title={`${label} ${unit}: ${rung.result === 'yes' ? 'paid out' : 'did not pay'} · open candles`}>
         {label}
-      </span>
+      </button>
     );
   }
   const c = rung.cents;
   return (
-    <span className="chip mono" style={{ '--p': `${c ?? 0}%` }} title={c === null ? `${label} ${unit}: no price` : `${label} ${unit}: ${Math.round(c)}¢ (${fmtOdds(c)})`}>
+    <button className="chip mono" onClick={onClick} style={{ '--p': `${c ?? 0}%` }} title={c === null ? `${label} ${unit}: no price` : `${label} ${unit}: ${Math.round(c)}¢ (${fmtOdds(c)}) · open candles`}>
       {label} <b>{c === null ? '–' : `${Math.round(c)}%`}</b>
-    </span>
+    </button>
   );
 }

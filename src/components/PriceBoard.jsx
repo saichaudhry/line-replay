@@ -17,21 +17,31 @@ export function boardRows(markets, i, label, sort) {
 
 const byPriceDesc = (a, b) => (b.cents ?? -1) - (a.cents ?? -1);
 
-export default function PriceBoard({ game, idx }) {
+export default function PriceBoard({ game, idx, onOpen }) {
   const of = (type) => game.markets.filter((m) => m.type === type);
   const ml = boardRows(of('moneyline'), idx, (m) => m.team, (a, b) => (a.team === game.away ? -1 : b.team === game.away ? 1 : 0));
   const spreads = boardRows(of('spread'), idx, (m) => `${m.team} −${m.strike}`, byPriceDesc);
   const totals = boardRows(of('total'), idx, (m) => `Over ${m.strike}`, (a, b) => byPriceDesc(a, b));
+  const other = (team) => (team === game.home ? game.away : game.home);
+  const byTicker = new Map(game.markets.map((m) => [m.ticker, m]));
+  // What "Yes" and "No" mean for each market, for the detail drawer.
+  const sides = (r) => {
+    const m = byTicker.get(r.key);
+    if (m.type === 'moneyline') return { yes: `${m.team} win`, no: `${other(m.team)} win` };
+    if (m.type === 'spread') return { yes: `${m.team} −${m.strike}`, no: `${other(m.team)} +${m.strike}` };
+    return { yes: `Over ${m.strike}`, no: `Under ${m.strike}` };
+  };
+  const open = onOpen ? (r) => onOpen({ ticker: r.key, ...sides(r) }) : null;
   return (
     <div className="board">
-      <Column title="Moneyline" rows={ml} logos />
-      <Column title="Spread" note="team wins by more than" rows={spreads} logos />
-      <Column title="Total points" rows={totals} />
+      <Column title="Moneyline" rows={ml} logos open={open} />
+      <Column title="Spread" note="team wins by more than" rows={spreads} logos open={open} />
+      <Column title="Total points" rows={totals} open={open} />
     </div>
   );
 }
 
-function Column({ title, note, rows, logos }) {
+function Column({ title, note, rows, logos, open }) {
   return (
     <div className="board-col">
       <h3>
@@ -43,7 +53,14 @@ function Column({ title, note, rows, logos }) {
         <table className="mono">
           <tbody>
             {rows.map((r) => (
-              <tr key={r.key} className={r.main ? 'main' : ''} title={r.main ? 'Closest to 50¢: the main line' : undefined}>
+              <tr
+                key={r.key}
+                className={`${r.main ? 'main' : ''} ${open ? 'clickable' : ''}`}
+                title={open ? 'Open price candles' : undefined}
+                tabIndex={open ? 0 : undefined}
+                onClick={open ? () => open(r) : undefined}
+                onKeyDown={open ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open(r)) : undefined}
+              >
                 <td className="board-label">
                   {logos && <Logo code={r.team} size={16} />}
                   {r.label}

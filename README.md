@@ -63,6 +63,8 @@ api/game.js    GET /api/game?event=TICKER  ML + spread + total markets with   (c
                aligned hourly price history
 api/props.js   GET /api/props?event=TICKER player-prop ladders for the game   (cached 60s)
                (current quotes, or settled results)
+api/candles.js GET /api/candles?ticker=T&res=1m|5m|1h  OHLC candles for one   (cached 30–120s)
+               market, for the click-through market drawer
    │ unsigned GET
    ▼
 Kalshi public API  /events, /markets/candlesticks (batched 20 tickers per call)

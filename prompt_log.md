@@ -164,3 +164,19 @@ into `groundwork/`, and scaffolded the app.
   pass on an upcoming game (KC@LAR) and a finished game (BAL@HOU), at 1280px and at 375px with no
   horizontal scroll.
 
+### 2026-12-02: interactive lines and a market drawer (Claude Code, Opus 5.5)
+**Prompt** (verbatim, with two screenshots of a trading screen showing two-sided ML/SPR/TOT rows and a candlestick chart):
+> i want to be able to interact with the ux of the props and lines, more in depth  [Image #5] more like this stuff as well [Image #6]
+
+**[Claude]** Factual record:
+- Built on a separate branch (`interactive`) with a Vercel preview URL. The graded demo on `main` stayed
+  unchanged while the video was being recorded, close to the deadline.
+- A two-sided ML / SPR / TOT block sits under the scrubber. Spread and total use the rung nearest 50¢,
+  and the other side of a line is 100 − its price.
+- Every line is clickable: each moneyline, spread or total rung, and each player-prop threshold. A click
+  opens a drawer with both sides of the book (bid/ask/odds), or the settled result, and a candlestick
+  chart at 1M / 5M / 1H with an OHLC + volume readout on hover. This is a new endpoint,
+  `/api/candles`. Quiet minutes with no trades are drawn as flat candles at the bid/ask midpoint.
+- Tests: 45 unit tests (new `tests/candles.test.js`). 17/17 browser checks pass on an upcoming and a
+  finished game, including 375px and Escape-to-close.
+
